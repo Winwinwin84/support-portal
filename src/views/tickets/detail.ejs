@@ -13,7 +13,15 @@
         <span class="pill <%= ticket.status.replace(/\s/g,'') %>"><%= ticket.status %></span>
       </div>
     </div>
-    <a class="btn btn-terra" href="/tickets/<%= ticket.id %>/report.pdf?inline=1" target="_blank">⬇ Export Service Report (PDF)</a>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <a class="btn btn-terra" href="/tickets/<%= ticket.id %>/report.pdf?inline=1" target="_blank">⬇ Export Service Report (PDF)</a>
+      <% if (user && user.is_admin) { %>
+      <form method="post" action="/admin/tickets/<%= ticket.id %>/delete" style="display:inline"
+            onsubmit="return confirm('Delete ticket <%= ticket.ticket_no %> permanently? Its work logs and attachments will also be removed.')">
+        <button class="btn btn-danger">Delete Ticket</button>
+      </form>
+      <% } %>
+    </div>
   </div>
 
   <div class="report-meta">

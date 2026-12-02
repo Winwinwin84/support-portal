@@ -1,11 +1,12 @@
 const express = require('express');
 const crypto = require('crypto');
+const fs = require('fs');
 const db = require('../db');
 const { requireAdmin, flash } = require('../middleware/auth');
 const { hashPassword, getSetting, setSetting, audit, parseCSV, toCSV, fmtDateTime } = require('../lib/helpers');
 const { sendMail, transporterConfigured } = require('../lib/mailer');
 const { runDigest } = require('../lib/digest');
-const { upload, cleanupFiles } = require('../lib/upload');
+const { upload, cleanupFiles, attachmentPath } = require('../lib/upload');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -200,6 +201,22 @@ router.post('/fields/:id/delete', (req, res) => {
   try { db.prepare(`DELETE FROM project_fields WHERE id=?`).run(f.id); }
   catch { flash(req, 'error', 'Field has stored ticket values; it cannot be deleted.'); }
   res.redirect('/admin/projects/' + f.project_id + '/edit');
+});
+
+// ================= Tickets =================
+// Admin-only ticket deletion. Work logs, attachments and custom-field answers
+// cascade via foreign keys; attachment files are removed from disk first.
+router.post('/tickets/:id/delete', (req, res) => {
+  const t = db.prepare(`SELECT * FROM tickets WHERE id=?`).get(+req.params.id);
+  if (!t) return res.status(404).send('Ticket not found');
+  for (const a of db.prepare(`SELECT stored_name FROM attachments WHERE ticket_id=?`).all(t.id)) {
+    const p = attachmentPath(a.stored_name);
+    if (p) { try { fs.unlinkSync(p); } catch { /* file already gone */ } }
+  }
+  db.prepare(`DELETE FROM tickets WHERE id=?`).run(t.id);
+  audit(res.locals.user.id, 'ticket.delete', `${t.ticket_no} "${t.title}"`);
+  flash(req, 'success', `Ticket ${t.ticket_no} deleted.`);
+  res.redirect('/staff');
 });
 
 // ---- Daily digest email list ----

@@ -395,6 +395,15 @@ async function main() {
   const cvRow2 = dbu.prepare(`SELECT role FROM users WHERE id=?`).get(cvId);
   check('assigning company converts internal to customer', cvRow2 && cvRow2.role === 'customer', `got ${cvRow2 && cvRow2.role}`);
 
+  console.log('\n— Ticket deletion (admin only) —');
+  r = await req(`/admin/tickets/${gxId}/delete`, { jar: eng, method: 'POST' });
+  check('engineer cannot delete ticket', r.status === 403, `got ${r.status}`);
+  check('ticket still exists after engineer attempt', !!dbu.prepare(`SELECT id FROM tickets WHERE id=?`).get(gxId));
+  r = await req(`/admin/tickets/${gxId}/delete`, { jar: admin, method: 'POST' });
+  check('admin deletes ticket', [302, 303].includes(r.status), `got ${r.status}`);
+  check('ticket gone', !dbu.prepare(`SELECT id FROM tickets WHERE id=?`).get(gxId));
+  check('ticket work logs cascade-deleted', !dbu.prepare(`SELECT id FROM work_logs WHERE ticket_id=?`).get(gxId));
+
   console.log('\n— User management (edit/delete) —');
   const editUid = 'EDT' + S.replace('.', '').toUpperCase();
   await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: editUid, email: '', name: 'Edit Me', password: 'secret123', role: 'staff' } });
