@@ -62,24 +62,32 @@
 
 <div class="status-chips">
   <% const baseC = new URLSearchParams(currentQuery); baseC.delete('company'); baseC.delete('project'); %>
+  <% const TOP = 6; const cSorted = [...companyCounts].sort((a,b) => b.count - a.count || a.label.localeCompare(b.label)); const cHidden = Math.max(0, cSorted.length - TOP); %>
   <span class="chip-lbl">Company</span>
   <a class="chip <%= !filters.companyId ? 'active' : '' %>" href="/staff?<%= baseC.toString() %>">All <b><%= companyTotal %></b></a>
-  <% companyCounts.forEach(cc => { const q = new URLSearchParams(baseC); q.set('company', cc.value); %>
-    <a class="chip <%= filters.companyId === cc.value ? 'active' : '' %>" href="/staff?<%= q.toString() %>">
+  <% cSorted.forEach((cc, i) => { const q = new URLSearchParams(baseC); q.set('company', cc.value); %>
+    <a class="chip <%= filters.companyId === cc.value ? 'active' : '' %> <%= i >= TOP && filters.companyId !== cc.value ? 'chip-extra' : '' %>" href="/staff?<%= q.toString() %>">
       <%= cc.label %> <b><%= cc.count %></b>
     </a>
   <% }) %>
+  <% if (cHidden > 0) { %>
+    <a class="chip chip-more" href="#" onclick="var p=this.closest('.status-chips');var x=p.classList.toggle('expanded');this.textContent=x?'Less':'More (+<%= cHidden %>)';return false;">More (+<%= cHidden %>)</a>
+  <% } %>
 </div>
 
 <div class="status-chips">
   <% const baseP = new URLSearchParams(currentQuery); baseP.delete('project'); %>
+  <% const pSorted = [...projectCounts].sort((a,b) => b.count - a.count || a.label.localeCompare(b.label)); const pHidden = Math.max(0, pSorted.length - TOP); %>
   <span class="chip-lbl">Project</span>
   <a class="chip <%= !filters.projectId ? 'active' : '' %>" href="/staff?<%= baseP.toString() %>">All <b><%= projectTotal %></b></a>
-  <% projectCounts.forEach(pc => { const q = new URLSearchParams(baseP); q.set('project', pc.value); %>
-    <a class="chip <%= filters.projectId === pc.value ? 'active' : '' %>" href="/staff?<%= q.toString() %>">
+  <% pSorted.forEach((pc, i) => { const q = new URLSearchParams(baseP); q.set('project', pc.value); %>
+    <a class="chip <%= filters.projectId === pc.value ? 'active' : '' %> <%= i >= TOP && filters.projectId !== pc.value ? 'chip-extra' : '' %>" href="/staff?<%= q.toString() %>">
       <%= pc.label %> <b><%= pc.count %></b>
     </a>
   <% }) %>
+  <% if (pHidden > 0) { %>
+    <a class="chip chip-more" href="#" onclick="var p=this.closest('.status-chips');var x=p.classList.toggle('expanded');this.textContent=x?'Less':'More (+<%= pHidden %>)';return false;">More (+<%= pHidden %>)</a>
+  <% } %>
 </div>
 
 <div class="card">

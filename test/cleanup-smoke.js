@@ -35,7 +35,7 @@ for (const p of projects) {
   db.prepare(`DELETE FROM project_digest_emails WHERE project_id=?`).run(p.id);
   db.prepare(`DELETE FROM projects WHERE id=?`).run(p.id);
 }
-const companies = db.prepare(`SELECT id FROM companies WHERE name LIKE ?`).all(suffix);
+const companies = db.prepare(`SELECT id FROM companies WHERE name LIKE '%.smoke%'`).all();
 for (const c of companies) db.prepare(`DELETE FROM companies WHERE id=?`).run(c.id);
 db.prepare(`DELETE FROM audit_log WHERE event LIKE 'user.csv_import'`).run();
 console.log(`cleaned: ${tIds.length} tickets, ${users.length} users, ${projects.length} projects, ${companies.length} companies`);
