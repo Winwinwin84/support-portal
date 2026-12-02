@@ -10,7 +10,7 @@ if (tIds.length) {
   db.prepare(`DELETE FROM work_logs WHERE ticket_id IN (${ph})`).run(...tIds);
   db.prepare(`DELETE FROM tickets WHERE id IN (${ph})`).run(...tIds);
 }
-const users = db.prepare(`SELECT id FROM users WHERE email LIKE ?`).all(`%${suffix}`);
+const users = db.prepare(`SELECT id FROM users WHERE email LIKE ? OR upper(user_id) LIKE '%SMOKE%'`).all(`%${suffix}`);
 for (const u of users) db.prepare(`DELETE FROM users WHERE id=?`).run(u.id);
 const projects = db.prepare(`SELECT id FROM projects WHERE name LIKE ?`).all(suffix);
 for (const p of projects) {
