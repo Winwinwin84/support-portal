@@ -37,7 +37,7 @@ small.muted { font-size: .8rem; }
 /* ---------- Top bar ---------- */
 .topbar { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
 .topbar-inner { display: flex; align-items: center; gap: 24px; height: 62px; }
-.brand { font-size: 1.15rem; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.brand { font-size: 1.3rem; font-weight: 600; color: var(--ink); white-space: nowrap; }
 .brand span { color: var(--terra); }
 .topbar nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
 .topbar nav a { padding: 6px 12px; border-radius: 499px; color: var(--muted); font-size: .9rem; }
