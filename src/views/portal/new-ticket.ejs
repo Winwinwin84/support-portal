@@ -1,0 +1,49 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'New Ticket'; %>
+<div class="breadcrumb"><a href="/portal">My Tickets</a> / New Ticket</div>
+<h1>Create Support Ticket</h1>
+<p class="muted mt0">Submitting as <b><%= companyName %></b> — tickets are automatically linked to your company.</p>
+
+<div class="card" style="max-width:760px">
+  <form method="post" action="/portal/new" enctype="multipart/form-data">
+    <label>Customer Company</label>
+    <input type="text" value="<%= companyName %>" disabled>
+
+    <label>Project *</label>
+    <select name="project_id" id="project-select" required>
+      <option value="">— Select project —</option>
+      <% projects.forEach(p => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
+    </select>
+    <% if (!projects.length) { %><p class="muted" style="font-size:.85rem">No projects are assigned to your company yet. Contact support.</p><% } %>
+
+    <div id="dynamic-fields"></div>
+
+    <label>Ticket Title / Problem Statement *</label>
+    <input type="text" name="title" maxlength="200" required placeholder="e.g. Vision camera dropping frames on Line 2">
+
+    <label>Detailed Description</label>
+    <textarea name="description" placeholder="Describe the issue, steps to reproduce, error codes, affected equipment…"></textarea>
+
+    <label>Attachments <span class="muted" style="font-weight:400">(max 10 files, 25 MB each)</span></label>
+    <input type="file" name="attachments" multiple accept="image/*,.pdf,.log,.txt,.csv,.zip" onchange="checkFiles(this)">
+    <small class="muted">Images, logs, PLC/vision screenshots, PDFs. Files are validated again on the server.</small>
+
+    <div class="form-actions">
+      <button class="btn btn-terra" type="submit">Submit Ticket</button>
+      <a class="btn btn-ghost" href="/portal">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<%- include('../partials/dynamic-fields') %>
+<script>
+  document.getElementById('project-select').addEventListener('change', e => renderProjectFields(e.target, 'dynamic-fields'));
+  function checkFiles(input) {
+    const max = 25 * 1024 * 1024;
+    for (const f of input.files) {
+      if (f.size > max) { alert('"' + f.name + '" exceeds the 25 MB limit and will be rejected.'); }
+    }
+    if (input.files.length > 10) alert('At most 10 files can be attached.');
+  }
+</script>
+<%- include('../partials/footer') %>

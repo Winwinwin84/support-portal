@@ -1,0 +1,44 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'Admin'; %>
+<h1>Admin Console</h1>
+<p class="muted mt0">System overview for <%= brandName %></p>
+
+<div class="grid cols-4">
+  <div class="card stat"><div class="num"><%= stats.companies %></div><div class="lbl">Customer Companies</div></div>
+  <div class="card stat"><div class="num"><%= stats.projects %></div><div class="lbl">Projects</div></div>
+  <div class="card stat"><div class="num"><%= stats.users %></div><div class="lbl">Users</div></div>
+  <div class="card stat"><div class="num"><%= stats.openTickets %></div><div class="lbl">Open Tickets <span class="muted">/ <%= stats.totalTickets %> total</span></div></div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Management</h2>
+    <div class="btn-row" style="flex-direction:column;align-items:stretch">
+      <a class="btn btn-ghost" href="/admin/companies">🏢 Companies</a>
+      <a class="btn btn-ghost" href="/admin/projects">📁 Projects &amp; Dynamic Forms</a>
+      <a class="btn btn-ghost" href="/admin/users">👥 Users</a>
+      <a class="btn btn-ghost" href="/admin/users/import">📄 CSV Bulk Import</a>
+      <a class="btn btn-ghost" href="/admin/settings">⚙ System Settings &amp; Email</a>
+      <a class="btn btn-ghost" href="/admin/audit">🕓 Audit Log</a>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Recent Tickets</h2>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>ID</th><th>Company</th><th>Title</th><th>Status</th></tr></thead>
+        <tbody>
+        <% recent.forEach(t => { %>
+          <tr>
+            <td class="mono"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
+            <td><%= t.company_name %></td>
+            <td><%= t.title %></td>
+            <td><span class="pill <%= t.status.replace(/\s/g,'') %>"><%= t.status %></span></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

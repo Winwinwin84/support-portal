@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'My Tickets'; %>
+<div class="card-title-row">
+  <div>
+    <h1>Support Tickets</h1>
+    <p class="muted mt0"><%= companyName %></p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn-ghost btn-sm" href="/portal/export.csv?<%= new URLSearchParams(currentQuery).toString() %>">Export CSV</a>
+    <a class="btn btn-ghost btn-sm" href="/portal/export.pdf?<%= new URLSearchParams(currentQuery).toString() %>">Export PDF</a>
+    <a class="btn btn-terra" href="/portal/new">+ New Ticket</a>
+  </div>
+</div>
+
+<div class="card">
+  <form class="filters" method="get" action="/portal">
+    <div class="f"><label>From (issued)</label><input type="date" name="from" value="<%= filters.from || '' %>"></div>
+    <div class="f"><label>To (issued)</label><input type="date" name="to" value="<%= filters.to || '' %>"></div>
+    <div class="f"><label>Project</label>
+      <select name="project">
+        <option value="">All projects</option>
+        <% projects.forEach(p => { %><option value="<%= p.id %>" <%= filters.projectId === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %>
+      </select>
+    </div>
+    <div class="f"><label>Status</label>
+      <select name="status">
+        <option value="">All statuses</option>
+        <% STATUSES.forEach(s => { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+      </select>
+    </div>
+    <div class="f"><label>Search</label><input type="text" name="q" placeholder="Title or ID…" value="<%= filters.q || '' %>"></div>
+    <div class="f"><label>&nbsp;</label>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm">Apply</button>
+        <a class="btn btn-ghost btn-sm" href="/portal">Clear</a>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr>
+        <th>Ticket ID</th><th>Project</th><th>Title</th><th>Status</th><th>Issued</th><th>Last Updated</th>
+      </tr></thead>
+      <tbody>
+      <% if (!tickets.length) { %>
+        <tr><td colspan="6" class="muted">No tickets match your filters.</td></tr>
+      <% } %>
+      <% tickets.forEach(t => { %>
+        <tr onclick="location.href='/tickets/<%= t.id %>'" style="cursor:pointer">
+          <td class="mono"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
+          <td><%= t.project_name %></td>
+          <td><%= t.title %></td>
+          <td><span class="pill <%= t.status.replace(/\s/g, '') %>"><%= t.status %></span></td>
+          <td class="nowrap"><%= fmtDateTime(t.issued_at) %></td>
+          <td class="nowrap"><%= fmtDateTime(t.updated_at) %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted mt0" style="margin-top:14px"><%= tickets.length %> ticket(s).</p>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,39 @@
+<script id="field-defs" type="application/json"><%- JSON.stringify(fields) %></script>
+<script>
+  // Renders admin-configured custom fields for the selected project.
+  function renderProjectFields(selectEl, containerId) {
+    const defs = JSON.parse(document.getElementById('field-defs').textContent);
+    const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    const pid = parseInt(selectEl.value, 10);
+    const myFields = defs.filter(f => f.project_id === pid);
+    if (!myFields.length) return;
+    const h = document.createElement('h3');
+    h.textContent = 'Project-Specific Information';
+    h.style.marginTop = '22px';
+    container.appendChild(h);
+    for (const f of myFields) {
+      const label = document.createElement('label');
+      label.textContent = f.label + (f.required ? ' *' : '');
+      container.appendChild(label);
+      let el;
+      if (f.type === 'textarea') { el = document.createElement('textarea'); }
+      else if (f.type === 'select') {
+        el = document.createElement('select');
+        const opt = document.createElement('option');
+        opt.value = ''; opt.textContent = '— Select —';
+        el.appendChild(opt);
+        (JSON.parse(f.options || '[]')).forEach(o => {
+          const o2 = document.createElement('option');
+          o2.value = o; o2.textContent = o; el.appendChild(o2);
+        });
+      } else {
+        el = document.createElement('input');
+        el.type = f.type === 'date' ? 'date' : 'text';
+      }
+      el.name = 'field_' + f.id;
+      if (f.required) el.required = true;
+      container.appendChild(el);
+    }
+  }
+</script>

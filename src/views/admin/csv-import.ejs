@@ -1,0 +1,80 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'CSV Import'; %>
+<div class="breadcrumb"><a href="/admin/users">Users</a> / CSV Bulk Import</div>
+<h1>CSV Bulk User Import</h1>
+
+<div class="card" style="max-width:860px">
+  <h2>1 · Upload CSV</h2>
+  <p class="muted" style="font-size:.86rem">
+    Required columns: <code>email, name, password, role</code> · Optional: <code>user_id, company, is_admin, active</code>.
+    <code>role</code> is <code>customer</code> or <code>staff</code>; customer rows need an existing <code>company</code> name.
+  </p>
+  <div class="btn-row" style="margin-bottom:14px">
+    <a class="btn btn-ghost btn-sm" href="/admin/users/import/template">⬇ Download CSV Template</a>
+  </div>
+  <form method="post" action="/admin/users/import" enctype="multipart/form-data">
+    <input type="file" name="csv" accept=".csv,text/csv" required>
+    <div class="form-actions"><button class="btn btn-primary">Upload &amp; Validate</button></div>
+  </form>
+</div>
+
+<% if (error) { %>
+  <div class="flash error"><%= error %></div>
+<% } %>
+
+<% if (preview) { const okCount = preview.filter(i => !i.errors.length).length; %>
+<div class="card" style="max-width:980px">
+  <div class="card-title-row">
+    <h2>2 · Validation Preview</h2>
+    <span class="muted"><%= okCount %> row(s) ready · <%= preview.length - okCount %> row(s) with errors</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Line</th><th>User ID</th><th>Email</th><th>Name</th><th>Role</th><th>Company</th><th>Admin</th><th>Validation</th></tr></thead>
+      <tbody>
+      <% preview.forEach(it => { %>
+        <tr>
+          <td><%= it.line %></td>
+          <td class="mono"><%= it.user_id || '(auto)' %></td>
+          <td><%= it.email %></td>
+          <td><%= it.name %></td>
+          <td><%= it.role %></td>
+          <td><%= it.company %></td>
+          <td><%= it.is_admin ? 'yes' : '' %></td>
+          <td>
+            <% if (!it.errors.length) { %><span class="pill Resolved">OK</span>
+            <% } else { %><span style="color:#b0413e;font-size:.82rem"><%= it.errors.join('; ') %></span><% } %>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if (okCount) { %>
+    <form method="post" action="/admin/users/import/confirm" style="margin-top:14px">
+      <input type="hidden" name="token" value="<%= token %>">
+      <div class="btn-row">
+        <button class="btn btn-terra">Import <%= okCount %> Valid Row(s)</button>
+        <a class="btn btn-ghost" href="/admin/users/import">Cancel</a>
+      </div>
+    </form>
+  <% } else { %>
+    <p class="muted" style="margin-top:12px">No valid rows to import — fix the CSV and upload again.</p>
+  <% } %>
+</div>
+<% } %>
+
+<% if (result) { %>
+<div class="card" style="max-width:860px">
+  <h2>Import Result</h2>
+  <p><b><%= result.created %></b> user(s) created.</p>
+  <% if (result.skipped.length) { %>
+    <h3>Skipped rows</h3>
+    <ul style="font-size:.86rem;color:#b0413e">
+      <% result.skipped.forEach(s => { %><li><%= s %></li><% }) %>
+    </ul>
+  <% } else { %><p class="muted">No rows were skipped.</p><% } %>
+  <a class="btn btn-primary" href="/admin/users">Go to Users</a>
+</div>
+<% } %>
+<%- include('../partials/footer') %>

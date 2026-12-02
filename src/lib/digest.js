@@ -1,0 +1,82 @@
+const db = require('../db');
+const { sendMail } = require('./mailer');
+const { audit, fmtDateTime, daysSince, getSetting } = require('./helpers');
+const { OPEN_STATUSES } = require('./tickets');
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function latestWorkSummary(ticketId) {
+  const log = db.prepare(`SELECT work_done FROM work_logs
+    WHERE ticket_id=? AND visibility='customer' AND work_done != ''
+    ORDER BY created_at DESC, id DESC LIMIT 1`).get(ticketId);
+  return log ? log.work_done : '—';
+}
+
+function buildDigestHtml(companyName, projectName, tickets) {
+  const company = getSetting('company_name');
+  const rows = tickets.map(t => `
+    <tr>
+      <td style="padding:8px;border:1px solid #e5e0d8;font-family:monospace">${esc(t.ticket_no)}</td>
+      <td style="padding:8px;border:1px solid #e5e0d8">${esc(t.title)}</td>
+      <td style="padding:8px;border:1px solid #e5e0d8">${esc(t.status)}</td>
+      <td style="padding:8px;border:1px solid #e5e0d8">${esc(fmtDateTime(t.issued_at))}</td>
+      <td style="padding:8px;border:1px solid #e5e0d8;text-align:center">${daysSince(t.issued_at)}</td>
+      <td style="padding:8px;border:1px solid #e5e0d8">${esc(latestWorkSummary(t.id))}</td>
+    </tr>`).join('');
+  return `
+  <div style="background:#faf9f6;padding:24px">
+    <div style="max-width:860px;margin:0 auto;background:#fff;border:1px solid #e5e0d8;border-radius:10px;overflow:hidden">
+      <div style="background:#5f7a61;color:#faf9f6;padding:20px 24px">
+        <h2 style="margin:0;font-family:Georgia,serif">${esc(company)} — Daily Open Ticket Digest</h2>
+        <p style="margin:6px 0 0;opacity:.85">${esc(companyName)} · Project: ${esc(projectName)} · ${new Date().toDateString()}</p>
+      </div>
+      <div style="padding:20px 24px;color:#2d2d2a;font-family:Arial,sans-serif;font-size:14px">
+        <p>The following <strong>${tickets.length}</strong> ticket(s) are currently active
+        (Open / In Progress / Pending Customer):</p>
+        <table style="border-collapse:collapse;width:100%">
+          <tr style="background:#f5f3ef;text-align:left">
+            <th style="padding:8px;border:1px solid #e5e0d8">Ticket ID</th>
+            <th style="padding:8px;border:1px solid #e5e0d8">Title</th>
+            <th style="padding:8px;border:1px solid #e5e0d8">Status</th>
+            <th style="padding:8px;border:1px solid #e5e0d8">Issued</th>
+            <th style="padding:8px;border:1px solid #e5e0d8">Days Open</th>
+            <th style="padding:8px;border:1px solid #e5e0d8">Latest Update</th>
+          </tr>
+          ${rows}
+        </table>
+        <p style="margin-top:18px;color:#8a857c">This is an automated report from the ${esc(company)} Support Portal.</p>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function runDigest({ manual = false } = {}) {
+  const results = [];
+  const projects = db.prepare(`
+    SELECT p.id, p.name AS project_name, c.name AS company_name,
+           (SELECT GROUP_CONCAT(email) FROM project_digest_emails e WHERE e.project_id=p.id) AS emails
+    FROM projects p JOIN companies c ON c.id = p.company_id
+    WHERE EXISTS (SELECT 1 FROM project_digest_emails e WHERE e.project_id = p.id)
+      AND EXISTS (SELECT 1 FROM tickets t WHERE t.project_id = p.id AND t.status IN (${OPEN_STATUSES.map(() => '?').join(',')}))
+    ORDER BY c.name, p.name`).all(...OPEN_STATUSES);
+
+  for (const p of projects) {
+    const tickets = db.prepare(`SELECT * FROM tickets WHERE project_id=? AND status IN (${OPEN_STATUSES.map(() => '?').join(',')}) ORDER BY issued_at`).all(p.id, ...OPEN_STATUSES);
+    const recipients = (p.emails || '').split(',').filter(Boolean);
+    if (!tickets.length || !recipients.length) continue;
+    const res = await sendMail({
+      to: recipients,
+      subject: `[Open Tickets] ${p.project_name} — ${tickets.length} active ticket(s)`,
+      html: buildDigestHtml(p.company_name, p.project_name, tickets)
+    });
+    results.push({ project: p.project_name, recipients: recipients.length, tickets: tickets.length, ...res });
+    audit(null, manual ? 'digest.manual' : 'digest.daily',
+      `project=${p.project_name} tickets=${tickets.length} to=${recipients.join(';')} ${res.ok ? 'OK' : 'FAILED: ' + res.error}`);
+  }
+  if (!results.length) audit(null, manual ? 'digest.manual' : 'digest.daily', 'No projects with open tickets and digest recipients');
+  return results;
+}
+
+module.exports = { runDigest };

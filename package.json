@@ -1,0 +1,23 @@
+{
+  "name": "support-portal",
+  "version": "1.0.0",
+  "description": "Multi-Tenant Customer Support & Service Traceability Portal",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "multer": "^2.5.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.2",
+    "pdfkit": "^0.17.1"
+  }
+}

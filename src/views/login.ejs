@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Support Portal</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="logo-dot">⚙</div>
+      <h1>Service Support Portal</h1>
+      <p class="muted mb0">Traceable engineering support, start to finish.</p>
+    </div>
+
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button data-tab="customer" class="<%= tab === 'customer' ? 'active' : '' %>">Customer Portal</button>
+        <button data-tab="staff" class="<%= tab === 'staff' ? 'active' : '' %>">Engineering Team</button>
+        <button data-tab="admin" class="<%= tab === 'admin' ? 'active' : '' %>">Admin Console</button>
+      </div>
+
+      <% if (error) { %><div class="flash error"><%= error %></div><% } %>
+
+      <% const forms = {
+        customer: ['Customer Portal Login', 'Sign in with your User ID or email.'],
+        staff: ['Engineering Team Login', 'Sign in with your staff email.'],
+        admin: ['Admin Console Login', 'Admin credentials or a team account with admin rights.']
+      }; %>
+      <% for (const key of ['customer','staff','admin']) { %>
+      <form class="login-form <%= tab === key ? 'active' : '' %>" method="post" action="/login">
+        <input type="hidden" name="entry" value="<%= key %>">
+        <h2><%= forms[key][0] %></h2>
+        <p class="muted" style="font-size:.85rem"><%= forms[key][1] %></p>
+        <label><%= key === 'customer' ? 'User ID or Email' : 'Email' %></label>
+        <input type="text" name="identifier" autocomplete="username" required autofocus>
+        <label>Password</label>
+        <input type="password" name="password" autocomplete="current-password" required>
+        <div class="form-actions">
+          <button class="btn btn-primary" style="width:100%">Sign in</button>
+        </div>
+      </form>
+      <% } %>
+    </div>
+    <p class="muted right" style="font-size:.78rem">Your company is resolved automatically from your account.</p>
+  </div>
+</div>
+<script>
+  const tabs = document.querySelectorAll('.tabs button');
+  const forms = document.querySelectorAll('.login-form');
+  tabs.forEach(btn => btn.addEventListener('click', () => {
+    tabs.forEach(b => b.classList.toggle('active', b === btn));
+    forms.forEach(f => f.classList.remove('active'));
+    document.querySelector('.login-form input[name=entry][value=' + btn.dataset.tab + ']').closest('.login-form').classList.add('active');
+  }));
+</script>
+</body>
+</html>

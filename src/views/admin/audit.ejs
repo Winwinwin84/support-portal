@@ -1,0 +1,23 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'Audit Log'; %>
+<h1>System Audit Log</h1>
+<p class="muted mt0">Most recent 300 events (logins, ticket actions, settings changes, digest dispatches).</p>
+<div class="card">
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Time</th><th>User</th><th>Event</th><th>Detail</th></tr></thead>
+      <tbody>
+      <% entries.forEach(e => { %>
+        <tr>
+          <td class="nowrap"><%= fmtDateTime(e.created_at) %></td>
+          <td><%= e.user_name || 'system' %></td>
+          <td class="mono"><%= e.event %></td>
+          <td style="max-width:520px;word-break:break-word"><%= e.detail %></td>
+        </tr>
+      <% }) %>
+      <% if (!entries.length) { %><tr><td colspan="4" class="muted">No events yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,124 @@
+<%- include('../partials/header') %>
+<% const pageTitle = ticket.ticket_no; %>
+<div class="breadcrumb">
+  <a href="<%= isStaff ? '/staff' : '/portal' %>"><%= isStaff ? 'Tickets' : 'My Tickets' %></a> / <%= ticket.ticket_no %>
+</div>
+
+<div class="card">
+  <div class="card-title-row">
+    <div>
+      <h1 style="margin-bottom:2px"><%= ticket.title %></h1>
+      <span class="mono muted" style="font-family:ui-monospace,Consolas,monospace"><%= ticket.ticket_no %></span>
+      <span class="pill <%= ticket.status.replace(/\s/g,'') %>"><%= ticket.status %></span>
+    </div>
+    <a class="btn btn-terra" href="/tickets/<%= ticket.id %>/report.pdf" target="_blank">⬇ Export Service Report (PDF)</a>
+  </div>
+
+  <div class="report-meta">
+    <div><div class="k">Customer Company</div><div class="v"><%= ticket.company_name %></div></div>
+    <div><div class="k">Project</div><div class="v"><%= ticket.project_name %></div></div>
+    <div><div class="k">Raised By</div><div class="v"><%= ticket.creator_name || '—' %></div></div>
+    <div><div class="k">Issued</div><div class="v"><%= fmtDateTime(ticket.issued_at) %></div></div>
+    <div><div class="k">Last Updated</div><div class="v"><%= fmtDateTime(ticket.updated_at) %></div></div>
+    <div><div class="k">Assigned Engineer</div><div class="v"><%= ticket.engineer_name || 'Unassigned' %></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Problem Statement</h2>
+  <p style="white-space:pre-wrap"><%= ticket.description || '—' %></p>
+  <% if (fields.length) { %>
+    <h2 style="margin-top:20px">Project-Specific Information</h2>
+    <table class="kv-table">
+      <% fields.forEach(f => { %><tr><td><%= f.label %></td><td><%= f.value %></td></tr><% }) %>
+    </table>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2>Audit Trail · Work Done Log</h2>
+  <% if (!logs.length) { %><p class="muted">No activity recorded yet.</p><% } else { %>
+  <ul class="timeline">
+    <% logs.forEach(w => { %>
+      <li>
+        <span class="dot <%= w.visibility === 'internal' ? 'internal' : '' %>"></span>
+        <div class="t-head"><%= w.action %></div>
+        <div class="t-meta"><%= fmtDateTime(w.created_at) %> · <%= w.author || 'System' %>
+          <% if (w.visibility === 'internal') { %> · <span style="color:var(--amber)">internal only</span><% } %></div>
+        <% if (w.work_done) { %><div class="t-body"><%= w.work_done %></div><% } %>
+        <% if (isStaff && w.internal_note) { %><div class="t-note">Internal note: <%= w.internal_note %></div><% } %>
+      </li>
+    <% }) %>
+  </ul>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2>Attached Files <span class="muted" style="font-weight:400">(<%= attachments.length %>)</span></h2>
+  <% if (!attachments.length) { %><p class="muted">No attachments.</p><% } else { %>
+  <div class="att-grid">
+    <% attachments.forEach(a => { %>
+      <div class="att">
+        <% if (isImage(a.mime)) { %>
+          <img src="/tickets/<%= ticket.id %>/attachments/<%= a.id %>/preview" alt="<%= a.filename %>" loading="lazy">
+        <% } %>
+        <div class="att-info">
+          <div class="name"><a href="/tickets/<%= ticket.id %>/attachments/<%= a.id %>"><%= a.filename %></a></div>
+          <span class="muted"><%= fmtBytes(a.size) %> · <%= a.uploader || '—' %> · <%= fmtDateTime(a.created_at) %></span>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+  <% } %>
+</div>
+
+<% if (isStaff) { %>
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Update Status</h2>
+    <form method="post" action="/tickets/<%= ticket.id %>/status">
+      <select name="status">
+        <% STATUSES.forEach(s => { %><option value="<%= s %>" <%= ticket.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+      </select>
+      <div class="form-actions"><button class="btn btn-primary btn-sm">Set Status</button></div>
+    </form>
+    <h2 style="margin-top:18px">Assign Engineer</h2>
+    <form method="post" action="/tickets/<%= ticket.id %>/assign">
+      <select name="assignee_id">
+        <option value="">— Unassigned —</option>
+        <% engineers.forEach(e => { %><option value="<%= e.id %>" <%= ticket.assignee_id === e.id ? 'selected' : '' %>><%= e.name %></option><% }) %>
+      </select>
+      <div class="form-actions"><button class="btn btn-primary btn-sm">Assign</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Log Work Done / Engineering Action</h2>
+    <form method="post" action="/tickets/<%= ticket.id %>/worklog" enctype="multipart/form-data">
+      <label>Work Done / Action Taken (customer-visible) *</label>
+      <textarea name="work_done" placeholder="e.g. Replaced Profinet cable at cabinet 3, re-flashed PLC firmware to v2.4, verified 2h soak test."></textarea>
+      <label>Internal Note <span class="muted" style="font-weight:400">(never shown to customer)</span></label>
+      <textarea name="internal_note" style="min-height:60px"></textarea>
+      <div class="checkbox-row">
+        <input type="checkbox" name="visibility_internal" id="vis-int">
+        <label for="vis-int">Keep this whole entry internal-only</label>
+      </div>
+      <input type="hidden" name="visibility" id="visibility" value="customer">
+      <label>Set status along with this entry (optional)</label>
+      <select name="status">
+        <option value="">— Keep current status —</option>
+        <% STATUSES.forEach(s => { %><option value="<%= s %>"><%= s %></option><% }) %>
+      </select>
+      <label>Post-service attachments / photos <span class="muted" style="font-weight:400">(max 10, 25 MB each)</span></label>
+      <input type="file" name="attachments" multiple>
+      <div class="form-actions"><button class="btn btn-terra" type="submit">Add Work Log Entry</button></div>
+    </form>
+  </div>
+</div>
+<script>
+  document.getElementById('vis-int').addEventListener('change', e => {
+    document.getElementById('visibility').value = e.target.checked ? 'internal' : 'customer';
+  });
+</script>
+<% } %>
+<%- include('../partials/footer') %>

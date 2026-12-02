@@ -1,0 +1,65 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'Settings'; %>
+<h1>System Settings</h1>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Branding</h2>
+    <form method="post" action="/admin/settings">
+      <label>Company Name (header, PDF reports, emails)</label>
+      <input type="text" name="company_name" value="<%= settings.company_name %>">
+      <label>Logo File Path on Server <span class="muted" style="font-weight:400">(PNG/JPG, shown on PDF reports)</span></label>
+      <input type="text" name="logo_path" value="<%= settings.logo_path %>" placeholder="e.g. /data/branding/logo.png">
+      <div class="form-actions"><button class="btn btn-primary">Save All Settings</button></div>
+    </form>
+
+    <fieldset>
+      <legend>Attachments / NAS</legend>
+      <label>Attachment Root Folder (local or mounted NAS path)</label>
+      <input type="text" name="attachments_dir" value="<%= settings.attachments_dir %>">
+      <small class="muted">All ticket uploads are stored here. Limit: 25 MB per file, 10 files per submission.</small>
+    </fieldset>
+  </div>
+
+  <div class="card">
+    <h2>Email (SMTP) <span class="pill <%= smtpReady ? 'Resolved' : 'Open' %>"><%= smtpReady ? 'configured' : 'not configured' %></span></h2>
+    <form method="post" action="/admin/settings">
+      <label>SMTP Host</label>
+      <input type="text" name="smtp_host" value="<%= settings.smtp_host %>" placeholder="smtp.company.local">
+      <div class="grid cols-2" style="gap:12px">
+        <div><label>Port</label><input type="number" name="smtp_port" value="<%= settings.smtp_port %>"></div>
+        <div><label>Connection</label>
+          <select name="smtp_secure">
+            <option value="0" <%= settings.smtp_secure === '0' ? 'selected' : '' %>>STARTTLS (587)</option>
+            <option value="1" <%= settings.smtp_secure === '1' ? 'selected' : '' %>>SSL/TLS (465)</option>
+          </select>
+        </div>
+      </div>
+      <label>Username <span class="muted" style="font-weight:400">(blank = no auth)</span></label>
+      <input type="text" name="smtp_user" value="<%= settings.smtp_user %>">
+      <label>Password</label>
+      <input type="password" name="smtp_pass" value="<%= settings.smtp_pass %>">
+      <label>From Address</label>
+      <input type="email" name="smtp_from" value="<%= settings.smtp_from %>">
+      <div class="form-actions"><button class="btn btn-primary">Save All Settings</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Send Test Email</h2>
+    <form method="post" action="/admin/settings/test-smtp" class="btn-row">
+      <input type="email" name="test_to" placeholder="you@company.com" required style="flex:1;min-width:200px">
+      <button class="btn btn-ghost">Send Test Email</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Daily Digest (01:00 Cron)</h2>
+    <p class="muted" style="font-size:.86rem">Runs automatically every day at 01:00 server time for every project with recipients and open tickets. Dispatch results are written to the audit log.</p>
+    <form method="post" action="/admin/settings/test-digest">
+      <button class="btn btn-terra">▶ Send Test Digest Now</button>
+    </form>
+  </div>
+</div>
+<%- include('../partials/footer') %>

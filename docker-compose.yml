@@ -1,0 +1,22 @@
+services:
+  support-portal:
+    build: .
+    container_name: support-portal
+    restart: unless-stopped
+    ports:
+      - "3000:3000"                       # expose behind your reverse proxy
+    environment:
+      PORT: 3000
+      SESSION_SECRET: "change-me-to-a-long-random-string"
+      ADMIN_EMAIL: "admin@yourcompany.com"
+      ADMIN_PASSWORD: "change-me-before-first-start"
+      # SMTP can also be configured later in Admin → System Settings
+      SMTP_HOST: ""
+      SMTP_PORT: "587"
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_FROM: "support@yourcompany.com"
+      DIGEST_CRON: "0 1 * * *"            # daily 01:00 server time
+    volumes:
+      - ./data:/data                      # SQLite DB (WAL) — back this up to the NAS
+      - ./attachments:/attachments        # NAS / local attachment storage mount

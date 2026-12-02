@@ -1,0 +1,33 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'Projects'; %>
+<div class="card-title-row">
+  <h1>Projects</h1>
+  <a class="btn btn-primary" href="/admin/projects/new">+ New Project</a>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Company</th><th>Project</th><th>Custom Fields</th><th>Digest Emails</th><th>Tickets</th><th></th></tr></thead>
+      <tbody>
+      <% projects.forEach(p => { %>
+        <tr>
+          <td><%= p.company_name %></td>
+          <td><b><%= p.name %></b><br><small class="muted"><%= p.description %></small></td>
+          <td><%= p.field_count %></td>
+          <td><%= p.email_count %></td>
+          <td><%= p.ticket_count %></td>
+          <td class="right nowrap">
+            <a class="btn btn-ghost btn-sm" href="/admin/projects/<%= p.id %>/edit">Configure</a>
+            <form method="post" action="/admin/projects/<%= p.id %>/delete" style="display:inline"
+                  onsubmit="return confirm('Delete project <%= p.name %>?')">
+              <button class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

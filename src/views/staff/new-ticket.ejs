@@ -1,0 +1,46 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'Log Ticket for Customer'; %>
+<div class="breadcrumb"><a href="/staff">Tickets</a> / Log for Customer</div>
+<h1>Log Ticket on Behalf of Customer</h1>
+
+<div class="card" style="max-width:760px">
+  <form method="post" action="/staff/tickets/new" enctype="multipart/form-data">
+    <label>Customer Company *</label>
+    <select name="company_id" id="company-select" required>
+      <option value="">— Select company —</option>
+      <% companies.forEach(c => { %><option value="<%= c.id %>" <%= companyId === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+    </select>
+
+    <label>Project *</label>
+    <select name="project_id" id="project-select" required>
+      <option value="">— Select company first —</option>
+      <% projects.forEach(p => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %>
+    </select>
+
+    <div id="dynamic-fields"></div>
+
+    <label>Ticket Title / Problem Statement *</label>
+    <input type="text" name="title" maxlength="200" required>
+
+    <label>Detailed Description</label>
+    <textarea name="description"></textarea>
+
+    <label>Attachments <span class="muted" style="font-weight:400">(max 10 files, 25 MB each)</span></label>
+    <input type="file" name="attachments" multiple>
+
+    <div class="form-actions">
+      <button class="btn btn-terra" type="submit">Create Ticket</button>
+      <a class="btn btn-ghost" href="/staff">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<%- include('../partials/dynamic-fields') %>
+<script>
+  document.getElementById('project-select').addEventListener('change', e => renderProjectFields(e.target, 'dynamic-fields'));
+  document.getElementById('company-select').addEventListener('change', e => {
+    if (e.target.value) location.href = '/staff/tickets/new?company=' + e.target.value;
+  });
+  renderProjectFields(document.getElementById('project-select'), 'dynamic-fields');
+</script>
+<%- include('../partials/footer') %>

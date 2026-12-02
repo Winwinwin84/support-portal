@@ -1,0 +1,80 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'Users'; %>
+<div class="card-title-row">
+  <h1>User Management</h1>
+  <a class="btn btn-ghost" href="/admin/users/import">📄 CSV Bulk Import</a>
+</div>
+
+<div class="card">
+  <h2>Create User</h2>
+  <form method="post" action="/admin/users">
+    <div class="grid cols-3">
+      <div>
+        <label>Role *</label>
+        <select name="role">
+          <option value="customer">Customer User</option>
+          <option value="staff">Internal Team</option>
+        </select>
+      </div>
+      <div><label>User ID <span class="muted" style="font-weight:400">(auto if blank)</span></label><input type="text" name="user_id"></div>
+      <div><label>Full Name *</label><input type="text" name="name" required></div>
+      <div><label>Email *</label><input type="email" name="email" required></div>
+      <div><label>Password *</label><input type="password" name="password" required minlength="6"></div>
+      <div>
+        <label>Company (customers)</label>
+        <select name="company_id">
+          <option value="">— none —</option>
+          <% companies.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+        </select>
+      </div>
+    </div>
+    <div class="checkbox-row"><input type="checkbox" name="is_admin" value="1" id="ua"><label for="ua">Administrator privileges (internal team only)</label></div>
+    <div class="form-actions"><button class="btn btn-primary">Create User</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Name</th><th>User ID</th><th>Email</th><th>Role</th><th>Company</th><th>Status</th><th>New Password</th><th></th></tr></thead>
+      <tbody>
+      <% users.forEach(u => { const fid = 'fu-' + u.id; %>
+        <tr>
+          <td><input type="text" name="name" value="<%= u.name %>" form="<%= fid %>" style="min-width:130px"></td>
+          <td class="mono"><%= u.user_id %></td>
+          <td><input type="email" name="email" value="<%= u.email %>" form="<%= fid %>" style="min-width:170px"></td>
+          <td class="nowrap">
+            <%= u.role === 'staff' ? 'Internal' : 'Customer' %>
+            <% if (u.is_admin) { %><span class="pill Resolved">admin</span><% } %>
+          </td>
+          <td>
+            <% if (u.role === 'customer') { %>
+              <select name="company_id" form="<%= fid %>">
+                <option value="">—</option>
+                <% companies.forEach(c => { %><option value="<%= c.id %>" <%= u.company_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+              </select>
+            <% } else { %><span class="muted">—</span><% } %>
+          </td>
+          <td class="nowrap">
+            <label class="checkbox-row" style="margin:0">
+              <input type="checkbox" name="active" value="1" <%= u.active ? 'checked' : '' %> form="<%= fid %>">
+              <%= u.active ? 'Active' : 'Disabled' %>
+            </label>
+            <% if (u.role === 'staff') { %>
+              <label class="checkbox-row" style="margin:0">
+                <input type="checkbox" name="is_admin" value="1" <%= u.is_admin ? 'checked' : '' %> form="<%= fid %>"> admin
+              </label>
+            <% } %>
+          </td>
+          <td><input type="password" name="password" placeholder="optional" form="<%= fid %>" style="width:110px" autocomplete="new-password"></td>
+          <td class="nowrap right">
+            <form id="<%= fid %>" method="post" action="/admin/users/<%= u.id %>/update" style="display:inline"></form>
+            <button class="btn btn-ghost btn-sm" form="<%= fid %>">Save</button>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

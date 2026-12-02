@@ -1,0 +1,23 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'New Project'; %>
+<div class="breadcrumb"><a href="/staff">Tickets</a> / New Project</div>
+<h1>Create Project</h1>
+<div class="card" style="max-width:640px">
+  <form method="post" action="/staff/projects/new">
+    <label>Customer Company *</label>
+    <select name="company_id" required>
+      <option value="">— Select company —</option>
+      <% companies.forEach(c => { %><option value="<%= c.id %>" <%= companyId === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+    </select>
+    <label>Project Name *</label>
+    <input type="text" name="name" required maxlength="120">
+    <label>Description</label>
+    <textarea name="description"></textarea>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Create Project</button>
+      <a class="btn btn-ghost" href="/staff">Cancel</a>
+    </div>
+  </form>
+  <p class="muted" style="font-size:.85rem;margin-top:12px">After creation you'll be taken to the project's custom-field configuration page.</p>
+</div>
+<%- include('../partials/footer') %>

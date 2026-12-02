@@ -1,0 +1,39 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'Companies'; %>
+<h1>Customer Companies</h1>
+
+<div class="card">
+  <h2>Add Company</h2>
+  <form method="post" action="/admin/companies" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px">
+      <label>Company Name</label>
+      <input type="text" name="name" required maxlength="120" placeholder="e.g. Acme Manufacturing GmbH">
+    </div>
+    <button class="btn btn-primary">Create</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Company</th><th>Projects</th><th>Users</th><th>Created</th><th></th></tr></thead>
+      <tbody>
+      <% companies.forEach(c => { %>
+        <tr>
+          <td><b><%= c.name %></b></td>
+          <td><a href="/admin/projects?company=<%= c.id %>"><%= c.project_count %></a></td>
+          <td><%= c.user_count %></td>
+          <td class="nowrap"><%= fmtDateTime(c.created_at) %></td>
+          <td class="right">
+            <form method="post" action="/admin/companies/<%= c.id %>/delete" style="display:inline"
+                  onsubmit="return confirm('Delete company <%= c.name %>? Its projects and users must be removed first.')">
+              <button class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

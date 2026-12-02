@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= typeof pageTitle !== 'undefined' && pageTitle ? pageTitle + ' · ' : '' %><%= brandName %></title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="<%= user ? (user.role === 'staff' ? (user.is_admin ? '/admin' : '/staff') : '/portal') : '/' %>"><%= brandName %> <span>·</span> Support</a>
+    <% if (user && user.role === 'customer') { %>
+      <nav>
+        <a href="/portal" class="<%= currentPath === '/' ? 'active' : '' %>">My Tickets</a>
+        <a href="/portal/new" class="<%= currentPath === '/new' ? 'active' : '' %>">New Ticket</a>
+      </nav>
+    <% } else if (user && user.role === 'staff') { %>
+      <nav>
+        <a href="/staff" class="<%= currentPath === '/' ? 'active' : '' %>">Tickets</a>
+        <a href="/staff/tickets/new">Log for Customer</a>
+        <a href="/staff/projects/new">New Project</a>
+        <% if (user.is_admin) { %>
+          <a href="/admin" class="<%= currentPath.startsWith('/') && !currentPath.startsWith('/staff') ? 'active' : '' %>">Admin</a>
+        <% } %>
+      </nav>
+    <% } %>
+    <div class="userbox">
+      <% if (user) { %>
+        <b><%= user.name %></b><br>
+        <%= user.role === 'customer' ? companyName : (user.is_admin ? 'Administrator' : 'Engineering Team') %>
+        · <a href="/logout">Sign out</a>
+      <% } %>
+    </div>
+  </div>
+</header>
+<main class="container page">
+  <% if (flash) { %><div class="flash <%= flash.type %>"><%= flash.msg %></div><% } %>
