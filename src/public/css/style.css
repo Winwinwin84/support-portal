@@ -160,6 +160,7 @@ table.data .nowrap { white-space: nowrap; }
 .status-chips .chip b { font-size: 1rem; }
 .status-chips .chip:hover { border-color: var(--sage); }
 .status-chips .chip.active { border-color: var(--sage); box-shadow: 0 0 0 2px #d8d2c6; }
+.status-chips .chip-lbl { align-self: center; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 2px; }
 
 /* ---------- Login ---------- */
 .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; }

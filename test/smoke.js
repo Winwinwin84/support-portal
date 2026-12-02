@@ -184,6 +184,14 @@ async function main() {
   r = await req(`/tickets/${gxId}`, { jar: admin });
   check('staff sees all tickets regardless of team list', r.status === 200, `got ${r.status}`);
 
+  r = await req('/staff', { jar: admin });
+  const boardHtml = await text(r);
+  check('staff board shows facet chip rows', (boardHtml.match(/class="status-chips"/g) || []).length === 3);
+  check('staff board chips carry counts', /All <b>\d+<\/b>/.test(boardHtml));
+  r = await req('/staff/projects/new', { jar: admin });
+  const npHtml = await text(r);
+  check('staff new-project page matches admin form', npHtml.includes('action="/staff/projects/new"') && npHtml.includes('Create Project'));
+
   console.log('\n— Ticket lifecycle —');
   // required custom field enforcement on customer form (fields render client-side from JSON defs)
   const portalNew = await text(await req('/portal/new', { jar: cust }));

@@ -1,11 +1,11 @@
 <%- include('../partials/header') %>
 <% const pageTitle = project ? 'Edit Project' : 'New Project'; %>
-<div class="breadcrumb"><a href="/admin/projects">Projects</a><% if (project) { %> / <%= project.name %><% } %></div>
+<% if (project) { %><div class="breadcrumb"><a href="/admin/projects">Projects</a> / <%= project.name %></div><% } %>
 <h1><%= project ? 'Configure Project: ' + project.name : 'New Project' %></h1>
 
 <div class="card">
   <h2><%= project ? 'Project Details' : 'Create Project' %></h2>
-  <form method="post" action="<%= project ? '/admin/projects/' + project.id : '/admin/projects' %>">
+  <form method="post" action="<%= project ? '/admin/projects/' + project.id : (typeof formAction !== 'undefined' && formAction ? formAction : '/admin/projects') %>">
     <label>Customer Company *</label>
     <select name="company_id" required>
       <option value="">— Select company —</option>

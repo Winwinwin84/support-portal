@@ -50,6 +50,38 @@
   </form>
 </div>
 
+<div class="status-chips">
+  <% const baseS = new URLSearchParams(currentQuery); baseS.delete('status'); %>
+  <a class="chip <%= !filters.status ? 'active' : '' %>" href="/staff?<%= baseS.toString() %>">All <b><%= statusTotal %></b></a>
+  <% statusCounts.forEach(sc => { const q = new URLSearchParams(baseS); q.set('status', sc.value); %>
+    <a class="chip <%= filters.status === sc.value ? 'active' : '' %>" href="/staff?<%= q.toString() %>">
+      <span class="pill <%= sc.value.replace(/\s/g, '') %>"><%= sc.label %></span> <b><%= sc.count %></b>
+    </a>
+  <% }) %>
+</div>
+
+<div class="status-chips">
+  <% const baseC = new URLSearchParams(currentQuery); baseC.delete('company'); baseC.delete('project'); %>
+  <span class="chip-lbl">Company</span>
+  <a class="chip <%= !filters.companyId ? 'active' : '' %>" href="/staff?<%= baseC.toString() %>">All <b><%= companyTotal %></b></a>
+  <% companyCounts.forEach(cc => { const q = new URLSearchParams(baseC); q.set('company', cc.value); %>
+    <a class="chip <%= filters.companyId === cc.value ? 'active' : '' %>" href="/staff?<%= q.toString() %>">
+      <%= cc.label %> <b><%= cc.count %></b>
+    </a>
+  <% }) %>
+</div>
+
+<div class="status-chips">
+  <% const baseP = new URLSearchParams(currentQuery); baseP.delete('project'); %>
+  <span class="chip-lbl">Project</span>
+  <a class="chip <%= !filters.projectId ? 'active' : '' %>" href="/staff?<%= baseP.toString() %>">All <b><%= projectTotal %></b></a>
+  <% projectCounts.forEach(pc => { const q = new URLSearchParams(baseP); q.set('project', pc.value); %>
+    <a class="chip <%= filters.projectId === pc.value ? 'active' : '' %>" href="/staff?<%= q.toString() %>">
+      <%= pc.label %> <b><%= pc.count %></b>
+    </a>
+  <% }) %>
+</div>
+
 <div class="card">
   <div class="table-wrap">
     <table class="data">

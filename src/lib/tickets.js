@@ -29,6 +29,41 @@ function visibleProjectIds(user) {
     ORDER BY p.name`).all(user.company_id, user.id).map(p => p.id);
 }
 
+// Clickable-facet counts: counts per status | company | project. Honors every
+// filter except the facet's own selection, so each chip row shows what the
+// count would be if you clicked it.
+function facetCounts(f = {}, field) {
+  const where = [], params = {};
+  if (f.companyId && field !== 'company') { where.push('t.company_id = @cid'); params.cid = f.companyId; }
+  if (f.projectId && field !== 'project') { where.push('t.project_id = @pid'); params.pid = f.projectId; }
+  if (f.projectIds) {
+    if (!f.projectIds.length) where.push('1 = 0');
+    else {
+      const names = f.projectIds.map((_, i) => `@vp${i}`);
+      f.projectIds.forEach((id, i) => { params['vp' + i] = id; });
+      where.push(`t.project_id IN (${names.join(',')})`);
+    }
+  }
+  if (f.status && field !== 'status') { where.push('t.status = @status'); params.status = f.status; }
+  if (f.engineerId) { where.push('t.assignee_id = @eng'); params.eng = f.engineerId; }
+  if (f.from) { where.push('date(t.issued_at) >= @from'); params.from = f.from; }
+  if (f.to) { where.push('date(t.issued_at) <= @to'); params.to = f.to; }
+  if (f.q) { where.push('(t.title LIKE @q OR t.ticket_no LIKE @q OR t.description LIKE @q)'); params.q = `%${f.q}%`; }
+  const W = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  if (field === 'status') {
+    const rows = db.prepare(`SELECT t.status label, COUNT(*) c FROM tickets t ${W} GROUP BY t.status`).all(params);
+    const map = Object.fromEntries(rows.map(r => [r.label, r.c]));
+    return STATUSES.map(s => ({ value: s, label: s, count: map[s] || 0 }));
+  }
+  if (field === 'company')
+    return db.prepare(`SELECT t.company_id value, c.name label, COUNT(*) AS count FROM tickets t
+      JOIN companies c ON c.id = t.company_id ${W}
+      GROUP BY t.company_id, c.name ORDER BY c.name`).all(params);
+  return db.prepare(`SELECT t.project_id value, p.name label, COUNT(*) AS count FROM tickets t
+    JOIN projects p ON p.id = t.project_id ${W}
+    GROUP BY t.project_id, p.name ORDER BY p.name`).all(params);
+}
+
 function queryTickets(f = {}) {
   const where = [], params = {};
   if (f.companyId) { where.push('t.company_id = @cid'); params.cid = f.companyId; }
@@ -120,4 +155,4 @@ function exportRows(tickets) {
   ];
 }
 
-module.exports = { STATUSES, OPEN_STATUSES, parseFilters, queryTickets, getTicket, touchTicket, logWork, setStatus, setAssignee, createTicket, exportRows, visibleProjectIds };
+module.exports = { STATUSES, OPEN_STATUSES, parseFilters, queryTickets, getTicket, touchTicket, logWork, setStatus, setAssignee, createTicket, exportRows, visibleProjectIds, facetCounts };

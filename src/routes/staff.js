@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { requireStaff, flash } = require('../middleware/auth');
-const { parseFilters, queryTickets, createTicket, exportRows } = require('../lib/tickets');
+const { parseFilters, queryTickets, createTicket, exportRows, facetCounts } = require('../lib/tickets');
 const { upload, cleanupFiles } = require('../lib/upload');
 const { audit } = require('../lib/helpers');
 const { ticketListPdf } = require('../lib/pdf');
@@ -24,12 +24,21 @@ function buildFilter(req) {
 
 router.get('/', (req, res) => {
   const f = buildFilter(req);
+  const statusCounts = facetCounts(f, 'status');
+  const companyCounts = facetCounts(f, 'company');
+  const projectCounts = facetCounts(f, 'project');
   res.render('staff/dashboard', {
     filters: f,
     companies: allCompanies(),
     engineers: allEngineers(),
     projects: projectsFor(f.companyId),
-    tickets: queryTickets(f)
+    tickets: queryTickets(f),
+    statusCounts,
+    companyCounts,
+    projectCounts,
+    statusTotal: statusCounts.reduce((s, c) => s + c.count, 0),
+    companyTotal: companyCounts.reduce((s, c) => s + c.count, 0),
+    projectTotal: projectCounts.reduce((s, c) => s + c.count, 0)
   });
 });
 
@@ -67,9 +76,9 @@ router.post('/tickets/new', upload.array('attachments'), (req, res) => {
   }
 });
 
-// ---- Engineers may create projects for a company ----
+// ---- Engineers may create projects for a company (same page as admin) ----
 router.get('/projects/new', (req, res) => {
-  res.render('staff/new-project', { companies: allCompanies(), companyId: +req.query.company || '' });
+  res.render('admin/project-form', { project: null, companies: allCompanies(), formAction: '/staff/projects/new' });
 });
 router.post('/projects/new', (req, res) => {
   try {
@@ -81,7 +90,8 @@ router.post('/projects/new', (req, res) => {
       .run(company.id, name.trim(), description);
     audit(res.locals.user.id, 'project.create', `${name} for ${company.name}`);
     flash(req, 'success', `Project "${name}" created for ${company.name}.`);
-    res.redirect('/admin/projects/' + r.lastInsertRowid + '/edit'); // configure fields there
+    // admins go configure fields; engineers return to the board
+    res.redirect(res.locals.user.is_admin ? '/admin/projects/' + r.lastInsertRowid + '/edit' : '/staff');
   } catch (e) {
     flash(req, 'error', e.message);
     res.redirect('/staff/projects/new');
