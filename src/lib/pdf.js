@@ -110,14 +110,13 @@ async function ticketReportPdf(ticketId, { internal = false } = {}) {
       doc.fillColor(INK).fontSize(9.5).text(`• ${a.filename}  (${fmtBytes(a.size)}, uploaded ${fmtDateTime(a.created_at)} by ${a.uploader || '—'})`, 55);
   }
 
-  const pages = doc.bufferedPageRange().count;
   const stamp = () => {
     const r = doc.bufferedPageRange();
     for (let i = 0; i < r.count; i++) {
       doc.switchToPage(i);
       doc.font('Helvetica').fontSize(8).fillColor(MUTED)
         .text(`${getSetting('company_name')} · ${t.ticket_no} · Generated ${new Date().toISOString().slice(0, 10)} · Page ${i + 1} of ${r.count}`,
-          50, 800, { align: 'center', width: 500 });
+          50, 775, { align: 'center', width: 500, lineBreak: false });
     }
   };
   stamp();
