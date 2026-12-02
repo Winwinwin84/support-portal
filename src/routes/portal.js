@@ -68,13 +68,16 @@ function exportRowsFor(req, user) {
 }
 
 router.get('/export.csv', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const { toCSV } = require('../lib/helpers');
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="tickets.csv"');
+  const inline = req.query.inline === '1';
+  res.setHeader('Content-Type', inline ? 'text/plain; charset=utf-8' : 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', inline ? 'inline; filename="tickets.csv"' : 'attachment; filename="tickets.csv"');
   res.send(toCSV(exportRows(exportRowsFor(req, res.locals.user))));
 });
 
 router.get('/export.pdf', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const buf = await ticketListPdf(exportRowsFor(req, res.locals.user), { title: 'Support Tickets — ' + res.locals.user.company_name });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', req.query.inline === '1' ? 'inline; filename="tickets.pdf"' : 'attachment; filename="tickets.pdf"');

@@ -6,7 +6,7 @@
     <p class="muted mt0">All customer companies — engineering view</p>
   </div>
   <div class="btn-row">
-    <a class="btn btn-ghost btn-sm" data-toast="Export started — check your downloads." href="/staff/export.csv?<%= new URLSearchParams(currentQuery).toString() %>">Export CSV</a>
+    <a class="btn btn-ghost btn-sm" target="_blank" href="/staff/export.csv?inline=1&<%= new URLSearchParams(currentQuery).toString() %>">Export CSV</a>
     <a class="btn btn-ghost btn-sm" target="_blank" href="/staff/export.pdf?inline=1&<%= new URLSearchParams(currentQuery).toString() %>">Export PDF</a>
     <a class="btn btn-terra" href="/staff/tickets/new">+ Log for Customer</a>
   </div>

@@ -90,12 +90,15 @@ router.post('/projects/new', (req, res) => {
 
 // ---- Exports ----
 router.get('/export.csv', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const { toCSV } = require('../lib/helpers');
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="tickets-all.csv"');
+  const inline = req.query.inline === '1';
+  res.setHeader('Content-Type', inline ? 'text/plain; charset=utf-8' : 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', inline ? 'inline; filename="tickets-all.csv"' : 'attachment; filename="tickets-all.csv"');
   res.send(toCSV(exportRows(queryTickets(buildFilter(req)))));
 });
 router.get('/export.pdf', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const buf = await ticketListPdf(queryTickets(buildFilter(req)), { title: 'All Support Tickets — Engineering View' });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', req.query.inline === '1' ? 'inline; filename="tickets-all.pdf"' : 'attachment; filename="tickets-all.pdf"');
