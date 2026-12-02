@@ -10,7 +10,8 @@
     <code>role</code> is <code>customer</code> or <code>staff</code>; customer rows need an existing <code>company</code> name.
   </p>
   <div class="btn-row" style="margin-bottom:14px">
-    <a class="btn btn-ghost btn-sm" href="/admin/users/import/template">⬇ Download CSV Template</a>
+    <a class="btn btn-ghost" href="/admin/users/import/template" download>⬇ Download Example CSV</a>
+    <span class="muted" style="align-self:center;font-size:.84rem">Ready-to-edit sample with customer &amp; staff rows (including one without an email).</span>
   </div>
   <form method="post" action="/admin/users/import" enctype="multipart/form-data">
     <input type="file" name="csv" accept=".csv,text/csv" required>

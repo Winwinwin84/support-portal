@@ -13,6 +13,8 @@ const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.disable('x-powered-by');
+// Cache-buster for the stylesheet: changes on every server start so browsers never show stale CSS
+app.locals.cssVersion = Date.now();
 
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use('/static', express.static(config.publicDir));

@@ -254,7 +254,7 @@ const CSV_TEMPLATE = [
 
 router.get('/users/import/template', (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', 'attachment; filename="user-import-template.csv"');
+  res.setHeader('Content-Disposition', 'attachment; filename="user-import-example.csv"');
   res.send(toCSV(CSV_TEMPLATE));
 });
 
