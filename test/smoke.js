@@ -331,6 +331,20 @@ async function main() {
   const usersPage3 = await text(await req('/admin/users', { jar: admin }));
   check('invalid email rejected', usersPage3.includes('valid email'), 'expected validation flash');
 
+  console.log('\n— No company => internal role —');
+  const dbu = require('../src/db');
+  const ncUid = 'NOC' + S.replace('.', '').toUpperCase();
+  await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: ncUid, email: '', name: 'No Company Guy', password: 'secret123', role: 'customer', company_id: '' } });
+  const ncRow = dbu.prepare(`SELECT role FROM users WHERE user_id=?`).get(ncUid);
+  check('create with no company forces internal role', ncRow && ncRow.role === 'staff', `got ${ncRow && ncRow.role}`);
+  // clearing a customer user's company converts them to internal
+  const cvUid = 'CVT' + S.replace('.', '').toUpperCase();
+  await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: cvUid, email: '', name: 'Convert Me', password: 'secret123', role: 'customer', company_id: globexId } });
+  const cvId = dbu.prepare(`SELECT id FROM users WHERE user_id=?`).get(cvUid).id;
+  await req(`/admin/users/${cvId}/update`, { jar: admin, method: 'POST', form: { user_id: cvUid, name: 'Convert Me', email: '', active: '1', company_id: '' } });
+  const cvRow = dbu.prepare(`SELECT role FROM users WHERE id=?`).get(cvId);
+  check('clearing customer company converts to internal', cvRow && cvRow.role === 'staff', `got ${cvRow && cvRow.role}`);
+
   console.log('\n— User management (edit/delete) —');
   const editUid = 'EDT' + S.replace('.', '').toUpperCase();
   await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: editUid, email: '', name: 'Edit Me', password: 'secret123', role: 'staff' } });

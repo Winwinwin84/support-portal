@@ -11,7 +11,7 @@
     <div class="grid cols-3">
       <div>
         <label>Role *</label>
-        <select name="role">
+        <select name="role" id="u-role">
           <option value="customer">Customer User</option>
           <option value="staff">Internal Team</option>
         </select>
@@ -21,8 +21,8 @@
       <div><label>Email <span class="muted" style="font-weight:400">(optional — User ID can be used to log in)</span></label><input type="text" name="email"></div>
       <div><label>Password *</label><input type="password" name="password" required minlength="6"></div>
       <div>
-        <label>Company <span class="muted" style="font-weight:400">(optional)</span></label>
-        <select name="company_id">
+        <label>Company <span class="muted" style="font-weight:400">(optional — no company = internal)</span></label>
+        <select name="company_id" id="u-company">
           <option value="">— none —</option>
           <% companies.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
         </select>
@@ -31,6 +31,23 @@
     <div class="checkbox-row"><input type="checkbox" name="is_admin" value="1" id="ua"><label for="ua">Administrator privileges (internal team only)</label></div>
     <div class="form-actions"><button class="btn btn-primary">Create User</button></div>
   </form>
+  <script>
+    // No company selected => role is forced to Internal Team (mirrors server rule)
+    (function () {
+      const co = document.getElementById('u-company'), role = document.getElementById('u-role');
+      const custOpt = role.querySelector('[value=customer]');
+      let touched = false;
+      role.addEventListener('change', () => { touched = true; });
+      function sync() {
+        const none = !co.value;
+        custOpt.disabled = none;
+        if (none) role.value = 'staff';
+        else if (!touched) role.value = 'customer';
+      }
+      co.addEventListener('change', sync);
+      sync();
+    })();
+  </script>
 </div>
 
 <div class="card">

@@ -231,11 +231,13 @@ router.post('/users', (req, res) => {
     const emailClean = email.trim().toLowerCase();
     if (emailClean && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailClean)) throw new Error('Enter a valid email address (or leave it blank).');
     if (!name.trim() || !password) throw new Error('Name and password are required.');
-    const uid = user_id.trim() || defaultUserId(role);
+    // Rule: no company selected => internal team member (customer users must belong to a company)
+    const cid = +company_id || null;
+    const finalRole = cid ? (role === 'staff' ? 'staff' : 'customer') : 'staff';
+    const uid = user_id.trim() || defaultUserId(finalRole);
     db.prepare(`INSERT INTO users (user_id,email,password_hash,name,role,is_admin,company_id) VALUES (?,?,?,?,?,?,?)`)
       .run(uid, emailClean || null, hashPassword(password), name.trim(),
-        role === 'staff' ? 'staff' : 'customer', role === 'staff' && is_admin ? 1 : 0,
-        +company_id || null);
+        finalRole, finalRole === 'staff' && is_admin ? 1 : 0, cid);
     audit(res.locals.user.id, 'user.create', emailClean || uid);
     flash(req, 'success', `User created (User ID: ${uid}${emailClean ? ', email: ' + emailClean : ''}).`);
   } catch (e) {
@@ -253,12 +255,18 @@ router.post('/users/:id/update', (req, res) => {
     const uid = String(user_id || '').trim() || u.user_id;
     if (!uid) throw new Error('User ID is required.');
     if (!String(name || '').trim()) throw new Error('Name is required.');
-    db.prepare(`UPDATE users SET user_id=?, name=?, email=?, company_id=?, is_admin=?, active=?, password_hash=COALESCE(?,password_hash) WHERE id=?`)
-      .run(uid, name.trim(), emailClean || null, +company_id || null,
-        u.role === 'staff' && is_admin ? 1 : 0, active ? 1 : 0,
+    // Rule: clearing the company of a customer user converts them to internal team
+    const cid = +company_id || null;
+    const role = (u.role === 'customer' && !cid) ? 'staff' : u.role;
+    const converted = role !== u.role;
+    db.prepare(`UPDATE users SET user_id=?, name=?, email=?, role=?, company_id=?, is_admin=?, active=?, password_hash=COALESCE(?,password_hash) WHERE id=?`)
+      .run(uid, name.trim(), emailClean || null, role, cid,
+        role === 'staff' && is_admin ? 1 : 0, active ? 1 : 0,
         password ? hashPassword(password) : null, u.id);
     audit(res.locals.user.id, 'user.update', uid);
-    flash(req, 'success', 'User updated.');
+    flash(req, 'success', converted
+      ? 'User updated — no company selected, so the account was converted to Internal Team.'
+      : 'User updated.');
   } catch (e) {
     flash(req, 'error', /UNIQUE/.test(e.message) ? 'That User ID or email is already taken.' : e.message);
   }
