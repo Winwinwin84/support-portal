@@ -20,7 +20,7 @@ for (const u of users) {
   db.prepare(`UPDATE audit_log SET user_id=NULL WHERE user_id=?`).run(u.id);
   db.prepare(`DELETE FROM users WHERE id=?`).run(u.id);
 }
-const projects = db.prepare(`SELECT id FROM projects WHERE name LIKE ?`).all(suffix);
+const projects = db.prepare(`SELECT id FROM projects WHERE name LIKE '%.smoke%'`).all();
 for (const p of projects) {
   db.prepare(`DELETE FROM project_fields WHERE project_id=?`).run(p.id);
   db.prepare(`DELETE FROM digest_emails WHERE project_id=?`).run(p.id);
