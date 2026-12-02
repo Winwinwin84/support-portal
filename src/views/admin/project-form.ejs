@@ -60,7 +60,6 @@
   </fieldset>
 </div>
 
-<% if (base === '/admin') { %>
 <div class="card">
   <h2>Daily Digest Recipients</h2>
   <p class="muted" style="font-size:.86rem">These addresses receive the automated 01:00 open-ticket digest for this project.</p>
@@ -71,7 +70,7 @@
         <tr>
           <td class="mono"><%= e.email %></td>
           <td class="right">
-            <form method="post" action="/admin/emails/<%= e.id %>/delete" style="display:inline">
+            <form method="post" action="<%= base %>/emails/<%= e.id %>/delete" style="display:inline">
               <button class="btn btn-danger">Remove</button>
             </form>
           </td>
@@ -81,7 +80,7 @@
       </tbody>
     </table>
   </div>
-  <form method="post" action="/admin/projects/<%= project.id %>/emails" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:12px">
+  <form method="post" action="<%= base %>/projects/<%= project.id %>/emails" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:12px">
     <div style="flex:1;min-width:240px">
       <label>Add recipient(s)</label>
       <input type="text" name="emails" placeholder="a@x.com, b@y.com" required>
@@ -101,7 +100,7 @@
     <% } %>
   </p>
   <% if (custUsers.length) { %>
-    <form method="post" action="/admin/projects/<%= project.id %>/users">
+    <form method="post" action="<%= base %>/projects/<%= project.id %>/users">
       <div class="table-wrap">
         <table class="data">
           <thead><tr><th style="width:44px"></th><th>User ID</th><th>Name</th><th>Email</th></tr></thead>
@@ -132,7 +131,7 @@
     progress entry already logs which team member added it.
   </p>
   <% if (staffUsers.length) { %>
-    <form method="post" action="/admin/projects/<%= project.id %>/team">
+    <form method="post" action="<%= base %>/projects/<%= project.id %>/team">
       <div class="table-wrap">
         <table class="data">
           <thead><tr><th style="width:44px"></th><th>User ID</th><th>Name</th><th>Email</th></tr></thead>
@@ -154,6 +153,5 @@
     <p class="muted">No internal team members exist yet.</p>
   <% } %>
 </div>
-<% } %>
 <% } %>
 <%- include('../partials/footer') %>

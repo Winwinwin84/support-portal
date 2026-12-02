@@ -192,7 +192,7 @@ async function main() {
   const engEdit = await text(r);
   check('engineer opens staff project configure page', r.status === 200, `got ${r.status}`);
   check('configure page shows field builder', engEdit.includes('Custom Ticket Form Fields'));
-  check('configure page hides admin-only cards', !engEdit.includes('Customer User Access') && !engEdit.includes('Daily Digest Recipients'));
+  check('configure page shows all admin cards', engEdit.includes('Customer User Access') && engEdit.includes('Daily Digest Recipients') && engEdit.includes('Internal Team'));
   r = await req(`/staff/projects/${gxProj}/fields`, { jar: eng, method: 'POST', form: { label: 'Eng Added Field', type: 'select', options: 'A, B', required: '1' } });
   check('engineer adds custom field', [302, 303].includes(r.status), `got ${r.status}`);
   const engEdit2 = await text(await req(`/staff/projects/${gxProj}/edit`, { jar: eng }));
@@ -204,6 +204,23 @@ async function main() {
   check('engineer deletes custom field', [302, 303].includes(r.status), `got ${r.status}`);
   const engEdit3 = await text(await req(`/staff/projects/${gxProj}/edit`, { jar: eng }));
   check('deleted field gone', !engEdit3.includes('Eng Added Field'));
+  // digest recipients
+  r = await req(`/staff/projects/${gxProj}/emails`, { jar: eng, method: 'POST', form: { emails: 'engdigest@example.com' } });
+  check('engineer adds digest recipient', [302, 303].includes(r.status), `got ${r.status}`);
+  const engEmail = dbx.prepare(`SELECT id FROM project_digest_emails WHERE project_id=? AND email=?`).get(gxProj, 'engdigest@example.com');
+  check('digest recipient stored', !!engEmail);
+  r = await req(`/staff/emails/${engEmail.id}/delete`, { jar: eng, method: 'POST' });
+  check('engineer removes digest recipient', [302, 303].includes(r.status), `got ${r.status}`);
+  check('digest recipient removed', !dbx.prepare(`SELECT id FROM project_digest_emails WHERE id=?`).get(engEmail.id));
+  // customer user allocation + internal team
+  const gxUser = dbx.prepare(`SELECT id FROM users WHERE role='customer' AND company_id=(SELECT company_id FROM projects WHERE id=?)`).get(gxProj);
+  r = await req(`/staff/projects/${gxProj}/users`, { jar: eng, method: 'POST', form: { user_ids: String(gxUser.id) } });
+  check('engineer allocates customer user', [302, 303].includes(r.status), `got ${r.status}`);
+  check('allocation stored', !!dbx.prepare(`SELECT * FROM project_users WHERE project_id=? AND user_id=?`).get(gxProj, gxUser.id));
+  const engSelf = dbx.prepare(`SELECT id FROM users WHERE user_id=?`).get('ENG' + S.replace('.', ''));
+  r = await req(`/staff/projects/${gxProj}/team`, { jar: eng, method: 'POST', form: { user_ids: String(engSelf.id) } });
+  check('engineer sets internal team', [302, 303].includes(r.status), `got ${r.status}`);
+  check('team member stored', !!dbx.prepare(`SELECT * FROM project_users WHERE project_id=? AND user_id=?`).get(gxProj, engSelf.id));
   r = await req('/admin/projects', { jar: eng });
   check('engineer still blocked from admin area', r.status === 403, `got ${r.status}`);
 

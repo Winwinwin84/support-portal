@@ -98,18 +98,23 @@ router.post('/projects/new', (req, res) => {
   }
 });
 
-// ---- Engineers may configure projects (details + custom fields) without admin ----
-// Digest recipients, customer allocation and internal team rosters stay admin-only.
+// ---- Engineers may fully configure projects (same page and powers as admin) ----
 const staffProject = id => db.prepare(`SELECT p.*, c.name AS company_name FROM projects p
   JOIN companies c ON c.id=p.company_id WHERE p.id=?`).get(+id);
 
 router.get('/projects/:id/edit', (req, res) => {
   const project = staffProject(req.params.id);
   if (!project) return res.status(404).send('Project not found');
+  const fields = db.prepare(`SELECT * FROM project_fields WHERE project_id=? ORDER BY sort_order, id`).all(project.id);
+  const emails = db.prepare(`SELECT * FROM project_digest_emails WHERE project_id=? ORDER BY email`).all(project.id);
+  const custUsers = db.prepare(`
+    SELECT u.*, (SELECT 1 FROM project_users pu WHERE pu.project_id=? AND pu.user_id=u.id) AS allocated
+    FROM users u WHERE u.role='customer' AND u.company_id=? ORDER BY u.name`).all(project.id, project.company_id);
+  const staffUsers = db.prepare(`
+    SELECT u.*, (SELECT 1 FROM project_users pu WHERE pu.project_id=? AND pu.user_id=u.id) AS allocated
+    FROM users u WHERE u.role='staff' ORDER BY u.name`).all(project.id);
   res.render('admin/project-form', {
-    project,
-    fields: db.prepare(`SELECT * FROM project_fields WHERE project_id=? ORDER BY sort_order, id`).all(project.id),
-    emails: [], custUsers: [], staffUsers: [],
+    project, fields, emails, custUsers, staffUsers,
     companies: allCompanies(),
     formBase: '/staff'
   });
@@ -155,6 +160,69 @@ router.post('/fields/:id/delete', (req, res) => {
   try { db.prepare(`DELETE FROM project_fields WHERE id=?`).run(f.id); flash(req, 'success', 'Field deleted.'); }
   catch { flash(req, 'error', 'Field has stored ticket values; it cannot be deleted.'); }
   res.redirect('/staff/projects/' + f.project_id + '/edit');
+});
+
+// ---- Daily digest email list ----
+router.post('/projects/:id/emails', (req, res) => {
+  const pid = +req.params.id;
+  if (!staffProject(pid)) return res.status(404).send('Project not found');
+  const emails = (req.body.emails || '').split(/[\s,;]+/).map(s => s.trim()).filter(s => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s));
+  if (!emails.length) flash(req, 'error', 'No valid email addresses provided.');
+  const ins = db.prepare(`INSERT OR IGNORE INTO project_digest_emails (project_id,email) VALUES (?,?)`);
+  emails.forEach(e => ins.run(pid, e.toLowerCase()));
+  if (emails.length) flash(req, 'success', `${emails.length} recipient(s) saved.`);
+  res.redirect('/staff/projects/' + pid + '/edit');
+});
+router.post('/emails/:id/delete', (req, res) => {
+  const e = db.prepare(`SELECT * FROM project_digest_emails WHERE id=?`).get(+req.params.id);
+  if (!e) return res.status(404).send('Recipient not found');
+  db.prepare(`DELETE FROM project_digest_emails WHERE id=?`).run(e.id);
+  res.redirect('/staff/projects/' + e.project_id + '/edit');
+});
+
+// ---- Customer user allocation (same rules as admin) ----
+// Empty selection = project open to the whole company.
+router.post('/projects/:id/users', (req, res) => {
+  const pid = +req.params.id;
+  const project = db.prepare(`SELECT * FROM projects WHERE id=?`).get(pid);
+  if (!project) return res.status(404).send('Project not found');
+  const ids = [].concat(req.body.user_ids || []).map(Number).filter(n => n > 0);
+  const valid = ids.length
+    ? db.prepare(`SELECT id FROM users WHERE id IN (${ids.map(() => '?').join(',')}) AND role='customer' AND company_id=?`)
+        .all(...ids, project.company_id).map(r => r.id)
+    : [];
+  db.transaction(() => {
+    db.prepare(`DELETE FROM project_users WHERE project_id=? AND user_id IN (SELECT id FROM users WHERE role='customer')`).run(pid);
+    const ins = db.prepare(`INSERT OR IGNORE INTO project_users (project_id, user_id) VALUES (?,?)`);
+    valid.forEach(uid => ins.run(pid, uid));
+  })();
+  audit(res.locals.user.id, 'project.users_allocate', `project=${project.name} users=[${valid.join(',')}]`);
+  flash(req, 'success', valid.length
+    ? `Project allocated to ${valid.length} customer user(s). They will only see this project's tickets.`
+    : 'Allocation cleared — the project is visible to all customer users of the company.');
+  res.redirect('/staff/projects/' + pid + '/edit');
+});
+
+// ---- Internal team roster ----
+router.post('/projects/:id/team', (req, res) => {
+  const pid = +req.params.id;
+  const project = db.prepare(`SELECT * FROM projects WHERE id=?`).get(pid);
+  if (!project) return res.status(404).send('Project not found');
+  const ids = [].concat(req.body.user_ids || []).map(Number).filter(n => n > 0);
+  const valid = ids.length
+    ? db.prepare(`SELECT id FROM users WHERE id IN (${ids.map(() => '?').join(',')}) AND role='staff'`)
+        .all(...ids).map(r => r.id)
+    : [];
+  db.transaction(() => {
+    db.prepare(`DELETE FROM project_users WHERE project_id=? AND user_id IN (SELECT id FROM users WHERE role='staff')`).run(pid);
+    const ins = db.prepare(`INSERT OR IGNORE INTO project_users (project_id, user_id) VALUES (?,?)`);
+    valid.forEach(uid => ins.run(pid, uid));
+  })();
+  audit(res.locals.user.id, 'project.team_allocate', `project=${project.name} staff=[${valid.join(',')}]`);
+  flash(req, 'success', valid.length
+    ? `Internal team set: ${valid.length} member(s) on this project.`
+    : 'Internal team roster cleared.');
+  res.redirect('/staff/projects/' + pid + '/edit');
 });
 
 // ---- Exports ----
