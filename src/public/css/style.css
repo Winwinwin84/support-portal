@@ -221,7 +221,12 @@ table.data .nowrap { white-space: nowrap; }
 .right { text-align: right; }
 .mt0 { margin-top: 0; } .mb0 { margin-bottom: 0; }
 @media (max-width: 760px) {
-  .topbar-inner { flex-wrap: wrap; height: auto; padding: 10px 0; }
-  .userbox { display: none; }
+  .topbar-inner { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; gap: 6px 24px; }
+  .userbox { flex: 1 1 100%; margin-left: 0; text-align: right; font-size: .8rem; line-height: 1.3; } /* own line, stays reachable */
   .filters .f { flex: 1 1 45%; }
+  .filters .f:last-child { flex: 1 1 100%; } /* Apply/Clear row gets full width so buttons stay on one line */
+  /* wide tables scroll horizontally instead of squashing/clipping */
+  .table-wrap { -webkit-overflow-scrolling: touch; }
+  table.data { min-width: 680px; }
+  .card-title-row { gap: 10px; }
 }
