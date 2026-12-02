@@ -36,16 +36,18 @@ function header(doc, subtitle) {
 function sectionTitle(doc, text) {
   if (doc.y > 700) doc.addPage();
   doc.moveDown(0.8);
-  doc.font('Helvetica-Bold').fontSize(11).fillColor(SAGE).text(text.toUpperCase(), { characterSpacing: 1 });
-  doc.moveTo(doc.x, doc.y + 2).lineTo(545, doc.y + 2).lineWidth(0.7).strokeColor(LINE).stroke();
+  doc.font('Helvetica-Bold').fontSize(11).fillColor(SAGE).text(text.toUpperCase(), 50, doc.y, { characterSpacing: 1 });
+  doc.moveTo(50, doc.y + 2).lineTo(545, doc.y + 2).lineWidth(0.7).strokeColor(LINE).stroke();
   doc.moveDown(0.6);
   doc.font('Helvetica').fontSize(10).fillColor(INK);
+  doc.x = 50;
 }
 
 function metaRow(doc, label, value, color) {
   doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED).text(label, 50, doc.y, { width: 150, continued: false });
   const y = doc.y - 11;
   doc.font('Helvetica').fontSize(10).fillColor(color || INK).text(value || '—', 205, y);
+  doc.x = 50;
 }
 
 async function ticketReportPdf(ticketId, { internal = false } = {}) {
