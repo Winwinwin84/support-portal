@@ -67,10 +67,10 @@
           <td><input type="password" name="password" placeholder="optional" form="<%= fid %>" style="width:110px" autocomplete="new-password"></td>
           <td class="nowrap right">
             <form id="<%= fid %>" method="post" action="/admin/users/<%= u.id %>/update" style="display:inline"></form>
-            <button class="btn btn-ghost btn-sm" form="<%= fid %>">Save</button>
+            <button class="btn btn-ghost" form="<%= fid %>">Save</button>
             <form method="post" action="/admin/users/<%= u.id %>/delete" style="display:inline"
                   onclick="return confirm('Delete user &quot;<%= u.name %>&quot; (<%= u.user_id %>)? Their tickets and history will be kept but shown as unattributed.')">
-              <button class="btn btn-danger btn-sm">Delete</button>
+              <button class="btn btn-danger">Delete</button>
             </form>
           </td>
         </tr>
