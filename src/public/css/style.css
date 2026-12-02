@@ -165,6 +165,15 @@ table.data .nowrap { white-space: nowrap; }
 .field-row .lbl { font-weight: 600; min-width: 160px; }
 .field-row .tag { background: var(--bg-alt); border-radius: 6px; padding: 2px 8px; font-size: .74rem; color: var(--muted); }
 
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(16px);
+  background: var(--ink); color: #faf9f6; padding: 11px 20px; border-radius: 10px;
+  font-size: .88rem; box-shadow: 0 8px 24px rgba(45,45,42,.25);
+  opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 60;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
 /* ---------- Misc ---------- */
 .breadcrumb { font-size: .84rem; color: var(--muted); margin-bottom: 14px; }
 .right { text-align: right; }

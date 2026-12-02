@@ -11,7 +11,7 @@
       <span class="mono muted" style="font-family:ui-monospace,Consolas,monospace"><%= ticket.ticket_no %></span>
       <span class="pill <%= ticket.status.replace(/\s/g,'') %>"><%= ticket.status %></span>
     </div>
-    <a class="btn btn-terra" href="/tickets/<%= ticket.id %>/report.pdf" target="_blank">⬇ Export Service Report (PDF)</a>
+    <a class="btn btn-terra" href="/tickets/<%= ticket.id %>/report.pdf?inline=1" target="_blank">⬇ Export Service Report (PDF)</a>
   </div>
 
   <div class="report-meta">

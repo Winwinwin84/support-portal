@@ -98,7 +98,7 @@ router.get('/export.csv', (req, res) => {
 router.get('/export.pdf', async (req, res) => {
   const buf = await ticketListPdf(queryTickets(buildFilter(req)), { title: 'All Support Tickets — Engineering View' });
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', 'attachment; filename="tickets-all.pdf"');
+  res.setHeader('Content-Disposition', req.query.inline === '1' ? 'inline; filename="tickets-all.pdf"' : 'attachment; filename="tickets-all.pdf"');
   res.send(buf);
 });
 
