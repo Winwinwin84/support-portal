@@ -3,7 +3,7 @@
 <div class="breadcrumb"><a href="/admin/users">Users</a> / CSV Bulk Import</div>
 <h1>CSV Bulk User Import</h1>
 
-<div class="card card-form">
+<div class="card">
   <h2>1 · Upload CSV</h2>
   <p class="muted" style="font-size:.86rem">
     Required columns: <code>email, name, password, role</code> · Optional: <code>user_id, company, is_admin, active</code>.
@@ -23,7 +23,7 @@
 <% } %>
 
 <% if (preview) { const okCount = preview.filter(i => !i.errors.length).length; %>
-<div class="card card-form">
+<div class="card">
   <div class="card-title-row">
     <h2>2 · Validation Preview</h2>
     <span class="muted"><%= okCount %> row(s) ready · <%= preview.length - okCount %> row(s) with errors</span>
@@ -65,7 +65,7 @@
 <% } %>
 
 <% if (result) { %>
-<div class="card card-form">
+<div class="card">
   <h2>Import Result</h2>
   <p><b><%= result.created %></b> user(s) created.</p>
   <% if (result.skipped.length) { %>

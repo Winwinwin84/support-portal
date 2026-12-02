@@ -48,8 +48,6 @@ small.muted { font-size: .8rem; }
 
 /* ---------- Cards ---------- */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; margin-bottom: 22px; }
-/* Standard width for all single-column form cards, so boxes match across pages */
-.card-form { max-width: 860px; }
 .card h2 { margin-bottom: 14px; }
 .card-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .card-title-row h2 { margin: 0; }
