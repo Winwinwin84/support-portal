@@ -32,7 +32,7 @@ p.muted, .muted { color: var(--muted); }
 small.muted { font-size: .8rem; }
 
 .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
-.page { padding: 28px 0 64px; }
+.page { padding-top: 28px; padding-bottom: 64px; } /* keep .container's horizontal padding so content aligns with the header */
 
 /* ---------- Top bar ---------- */
 .topbar { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
