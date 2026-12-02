@@ -179,7 +179,7 @@ router.post('/users', (req, res) => {
     db.prepare(`INSERT INTO users (user_id,email,password_hash,name,role,is_admin,company_id) VALUES (?,?,?,?,?,?,?)`)
       .run(uid, emailClean || null, hashPassword(password), name.trim(),
         role === 'staff' ? 'staff' : 'customer', role === 'staff' && is_admin ? 1 : 0,
-        role === 'customer' ? +company_id || null : null);
+        +company_id || null);
     audit(res.locals.user.id, 'user.create', emailClean || uid);
     flash(req, 'success', `User created (User ID: ${uid}${emailClean ? ', email: ' + emailClean : ''}).`);
   } catch (e) {
@@ -190,17 +190,46 @@ router.post('/users', (req, res) => {
 router.post('/users/:id/update', (req, res) => {
   const u = db.prepare(`SELECT * FROM users WHERE id=?`).get(+req.params.id);
   if (!u) return res.redirect('/admin/users');
-  const { name = u.name, email = u.email, password, company_id = u.company_id, is_admin, active } = req.body;
+  const { user_id = u.user_id, name = u.name, email = u.email, password, company_id = u.company_id, is_admin, active } = req.body;
   try {
     const emailClean = String(email || '').trim().toLowerCase();
     if (emailClean && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailClean)) throw new Error('Enter a valid email address (or leave it blank).');
-    db.prepare(`UPDATE users SET name=?, email=?, company_id=?, is_admin=?, active=?, password_hash=COALESCE(?,password_hash)`)
-      .run(name.trim(), emailClean || null, u.role === 'customer' ? (+company_id || null) : null,
+    const uid = String(user_id || '').trim() || u.user_id;
+    if (!uid) throw new Error('User ID is required.');
+    if (!String(name || '').trim()) throw new Error('Name is required.');
+    db.prepare(`UPDATE users SET user_id=?, name=?, email=?, company_id=?, is_admin=?, active=?, password_hash=COALESCE(?,password_hash) WHERE id=?`)
+      .run(uid, name.trim(), emailClean || null, +company_id || null,
         u.role === 'staff' && is_admin ? 1 : 0, active ? 1 : 0,
         password ? hashPassword(password) : null, u.id);
-    audit(res.locals.user.id, 'user.update', u.user_id);
+    audit(res.locals.user.id, 'user.update', uid);
     flash(req, 'success', 'User updated.');
-  } catch (e) { flash(req, 'error', e.message); }
+  } catch (e) {
+    flash(req, 'error', /UNIQUE/.test(e.message) ? 'That User ID or email is already taken.' : e.message);
+  }
+  res.redirect('/admin/users');
+});
+
+router.post('/users/:id/delete', (req, res) => {
+  const u = db.prepare(`SELECT * FROM users WHERE id=?`).get(+req.params.id);
+  if (!u) return res.redirect('/admin/users');
+  if (u.id === res.locals.user.id) { flash(req, 'error', 'You cannot delete your own account. Ask another administrator.'); return res.redirect('/admin/users'); }
+  if (u.role === 'staff' && u.is_admin) {
+    const adminCount = db.prepare(`SELECT COUNT(*) c FROM users WHERE role='staff' AND is_admin=1 AND active=1`).get().c;
+    if (adminCount <= 1) { flash(req, 'error', 'Cannot delete the last active administrator.'); return res.redirect('/admin/users'); }
+  }
+  try {
+    db.transaction(() => {
+      // Keep history, drop attribution (all columns are nullable)
+      db.prepare(`UPDATE tickets SET created_by=NULL WHERE created_by=?`).run(u.id);
+      db.prepare(`UPDATE tickets SET assignee_id=NULL WHERE assignee_id=?`).run(u.id);
+      db.prepare(`UPDATE work_logs SET author_id=NULL WHERE author_id=?`).run(u.id);
+      db.prepare(`UPDATE attachments SET uploaded_by=NULL WHERE uploaded_by=?`).run(u.id);
+      db.prepare(`UPDATE audit_log SET user_id=NULL WHERE user_id=?`).run(u.id);
+      db.prepare(`DELETE FROM users WHERE id=?`).run(u.id);
+    })();
+    audit(res.locals.user.id, 'user.delete', `${u.user_id} (${u.name})`);
+    flash(req, 'success', `User ${u.user_id} deleted.`);
+  } catch (e) { flash(req, 'error', 'Could not delete user: ' + e.message); }
   res.redirect('/admin/users');
 });
 

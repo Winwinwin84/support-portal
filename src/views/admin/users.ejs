@@ -21,7 +21,7 @@
       <div><label>Email <span class="muted" style="font-weight:400">(optional — User ID can be used to log in)</span></label><input type="text" name="email"></div>
       <div><label>Password *</label><input type="password" name="password" required minlength="6"></div>
       <div>
-        <label>Company (customers)</label>
+        <label>Company <span class="muted" style="font-weight:400">(optional)</span></label>
         <select name="company_id">
           <option value="">— none —</option>
           <% companies.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
@@ -41,19 +41,17 @@
       <% users.forEach(u => { const fid = 'fu-' + u.id; %>
         <tr>
           <td><input type="text" name="name" value="<%= u.name %>" form="<%= fid %>" style="min-width:130px"></td>
-          <td class="mono"><%= u.user_id %></td>
+          <td><input type="text" name="user_id" value="<%= u.user_id %>" form="<%= fid %>" style="min-width:100px" class="mono"></td>
           <td><input type="text" name="email" value="<%= u.email || '' %>" form="<%= fid %>" style="min-width:170px" placeholder="— none —"></td>
           <td class="nowrap">
             <%= u.role === 'staff' ? 'Internal' : 'Customer' %>
             <% if (u.is_admin) { %><span class="pill Resolved">admin</span><% } %>
           </td>
           <td>
-            <% if (u.role === 'customer') { %>
-              <select name="company_id" form="<%= fid %>">
-                <option value="">—</option>
-                <% companies.forEach(c => { %><option value="<%= c.id %>" <%= u.company_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
-              </select>
-            <% } else { %><span class="muted">—</span><% } %>
+            <select name="company_id" form="<%= fid %>">
+              <option value="">—</option>
+              <% companies.forEach(c => { %><option value="<%= c.id %>" <%= u.company_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+            </select>
           </td>
           <td class="nowrap">
             <label class="checkbox-row" style="margin:0">
@@ -70,6 +68,10 @@
           <td class="nowrap right">
             <form id="<%= fid %>" method="post" action="/admin/users/<%= u.id %>/update" style="display:inline"></form>
             <button class="btn btn-ghost btn-sm" form="<%= fid %>">Save</button>
+            <form method="post" action="/admin/users/<%= u.id %>/delete" style="display:inline"
+                  onclick="return confirm('Delete user &quot;<%= u.name %>&quot; (<%= u.user_id %>)? Their tickets and history will be kept but shown as unattributed.')">
+              <button class="btn btn-danger btn-sm">Delete</button>
+            </form>
           </td>
         </tr>
       <% }) %>

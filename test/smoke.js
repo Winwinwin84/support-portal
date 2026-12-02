@@ -280,6 +280,71 @@ async function main() {
   const usersPage3 = await text(await req('/admin/users', { jar: admin }));
   check('invalid email rejected', usersPage3.includes('valid email'), 'expected validation flash');
 
+  console.log('\n— User management (edit/delete) —');
+  const editUid = 'EDT' + S.replace('.', '').toUpperCase();
+  await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: editUid, email: '', name: 'Edit Me', password: 'secret123', role: 'staff' } });
+  // find numeric id of a user row by its user_id input value
+  const rowNumericId = (html, uid) => [...html.matchAll(/<tr>[\s\S]*?name="user_id" value="([^"]*)"[\s\S]*?action="\/admin\/users\/(\d+)\/update"[\s\S]*?<\/tr>/g)]
+    .filter(m => m[1] === uid).map(m => +m[2])[0];
+  const upPage = await text(await req('/admin/users', { jar: admin }));
+  const editId = rowNumericId(upPage, editUid);
+  check('editable user found', !!editId);
+  // rename
+  await req(`/admin/users/${editId}/update`, { jar: admin, method: 'POST', form: { user_id: editUid, name: 'Renamed User', email: '', active: '1' } });
+  let page = await text(await req('/admin/users', { jar: admin }));
+  check('name update saves', page.includes('Renamed User'), 'name not updated');
+  // change user id + login with new id
+  const editUid2 = editUid + 'X';
+  await req(`/admin/users/${editId}/update`, { jar: admin, method: 'POST', form: { user_id: editUid2, name: 'Renamed User', email: '', active: '1' } });
+  page = await text(await req('/admin/users', { jar: admin }));
+  check('user_id update saves', page.includes(editUid2) && !page.includes(`value="${editUid}"`), 'uid not updated');
+  const editJar = newJar();
+  await login(editJar, 'staff', editUid2, 'secret123');
+  r = await req('/staff', { jar: editJar });
+  check('login with new User ID works', r.status === 200, `got ${r.status}`);
+  // password change
+  await req(`/admin/users/${editId}/update`, { jar: admin, method: 'POST', form: { user_id: editUid2, name: 'Renamed User', email: '', active: '1', password: 'newpass456' } });
+  const newPwJar = newJar();
+  await login(newPwJar, 'staff', editUid2, 'newpass456');
+  r = await req('/staff', { jar: newPwJar });
+  check('password update saves (new password works)', r.status === 200, `got ${r.status}`);
+  const oldPwJar = newJar();
+  await login(oldPwJar, 'staff', editUid2, 'secret123');
+  r = await req('/staff', { jar: oldPwJar });
+  check('old password no longer works', r.status !== 200, `old password still valid: ${r.status}`);
+  // blank password keeps existing
+  await req(`/admin/users/${editId}/update`, { jar: admin, method: 'POST', form: { user_id: editUid2, name: 'Renamed User', email: '', active: '1', password: '' } });
+  const keepPwJar = newJar();
+  await login(keepPwJar, 'staff', editUid2, 'newpass456');
+  r = await req('/staff', { jar: keepPwJar });
+  check('blank password field keeps existing password', r.status === 200, `got ${r.status}`);
+  // duplicate user id rejected
+  const dupUidPage = await text(await req(`/admin/users/${editId}/update`, { jar: admin, method: 'POST', form: { user_id: 'ADM-0001', name: 'Renamed User', active: '1' }, follow: true }));
+  check('duplicate User ID rejected', dupUidPage.includes('already taken'), 'expected taken flash');
+  // staff user company editable
+  const acmeId = (await text(await req('/admin/users', { jar: admin }))).match(/<option value="(\d+)">Acme Manufacturing/)?.[1];
+  await req(`/admin/users/${editId}/update`, { jar: admin, method: 'POST', form: { user_id: editUid2, name: 'Renamed User', active: '1', company_id: acmeId } });
+  const usersHtml2 = await text(await req('/admin/users', { jar: admin }));
+  const compRow = [...usersHtml2.matchAll(/<tr>[\s\S]*?name="user_id" value="([^"]*)"[\s\S]*?<\/tr>/g)]
+    .find(m => m[1] === editUid2)?.[0] || '';
+  check('company editable for staff users', !!acmeId && compRow.includes(`value="${acmeId}" selected`), 'company not saved on staff row');
+  // assign a ticket to the user, then delete: ticket survives unattributed
+  await req(`/tickets/${tId}/assign`, { jar: admin, method: 'POST', form: { assignee_id: String(editId) } });
+  r = await req(`/admin/users/${editId}/delete`, { jar: admin, method: 'POST' });
+  page = await text(await req('/admin/users', { jar: admin }));
+  check('user deleted', !page.includes(`value="${editUid2}"`), 'user still listed');
+  const afterDel = await text(await req(`/tickets/${tId}`, { jar: admin }));
+  check('ticket survives deletion as Unassigned', afterDel.includes('Unassigned'));
+  const delJar = newJar();
+  await login(delJar, 'staff', editUid2, 'newpass456');
+  r = await req('/staff', { jar: delJar });
+  check('deleted user cannot log in', r.status !== 200, `got ${r.status}`);
+  // self-delete blocked
+  const selfId = rowNumericId(await text(await req('/admin/users', { jar: admin })), 'ADM-0001');
+  await req(`/admin/users/${selfId}/delete`, { jar: admin, method: 'POST' });
+  const selfFlash = await text(await req('/admin/users', { jar: admin }));
+  check('self-delete blocked', selfFlash.includes('cannot delete your own'), 'expected block flash');
+
   console.log('\n— Robustness —');
   r = await req('/no-such-page', { jar: admin });
   check('unknown route 404s', r.status === 404, `got ${r.status}`);
