@@ -3,3 +3,6 @@ data/
 attachments/
 *.log
 .env
+
+# curl cookie jars from local testing
+*.jar
