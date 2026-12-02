@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { requireCustomer, requireLogin, flash } = require('../middleware/auth');
-const { parseFilters, queryTickets, createTicket, exportRows } = require('../lib/tickets');
+const { parseFilters, queryTickets, createTicket, exportRows, STATUSES } = require('../lib/tickets');
 const { upload, cleanupFiles } = require('../lib/upload');
 const { audit } = require('../lib/helpers');
 const { ticketListPdf } = require('../lib/pdf');
@@ -25,12 +25,28 @@ function buildFilter(req, user) {
   return f;
 }
 
+// Per-status counts for the indicator chips; honors every filter except status itself.
+function statusCounts(f) {
+  const where = ['t.company_id = @cid'];
+  const params = { cid: f.companyId };
+  if (f.projectId) { where.push('t.project_id = @pid'); params.pid = f.projectId; }
+  if (f.from) { where.push('date(t.issued_at) >= @from'); params.from = f.from; }
+  if (f.to) { where.push('date(t.issued_at) <= @to'); params.to = f.to; }
+  if (f.q) { where.push('(t.title LIKE @q OR t.ticket_no LIKE @q OR t.description LIKE @q)'); params.q = `%${f.q}%`; }
+  const rows = db.prepare(`SELECT status, COUNT(*) c FROM tickets t WHERE ${where.join(' AND ')} GROUP BY status`).all(params);
+  const map = Object.fromEntries(rows.map(r => [r.status, r.c]));
+  return STATUSES.map(s => ({ status: s, count: map[s] || 0 }));
+}
+
 router.get('/', (req, res) => {
   const f = buildFilter(req, res.locals.user);
+  const counts = statusCounts(f);
   res.render('portal/dashboard', {
     filters: f,
     projects: myProjects(res.locals.user),
-    tickets: queryTickets(f)
+    tickets: queryTickets(f),
+    statusCounts: counts,
+    totalCount: counts.reduce((s, c) => s + c.count, 0)
   });
 });
 

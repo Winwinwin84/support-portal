@@ -38,6 +38,18 @@
   </form>
 </div>
 
+<div class="status-chips">
+  <% const base = new URLSearchParams(currentQuery); base.delete('status'); %>
+  <a class="chip <%= !filters.status ? 'active' : '' %>" href="/portal?<%= base.toString() %>">
+    All <b><%= totalCount %></b>
+  </a>
+  <% statusCounts.forEach(sc => { const q = new URLSearchParams(base); q.set('status', sc.status); %>
+    <a class="chip <%= filters.status === sc.status ? 'active' : '' %>" href="/portal?<%= q.toString() %>">
+      <span class="pill <%= sc.status.replace(/\s/g, '') %>"><%= sc.status %></span> <b><%= sc.count %></b>
+    </a>
+  <% }) %>
+</div>
+
 <div class="card">
   <div class="table-wrap">
     <table class="data">
