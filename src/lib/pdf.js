@@ -42,10 +42,10 @@ function sectionTitle(doc, text) {
   doc.font('Helvetica').fontSize(10).fillColor(INK);
 }
 
-function metaRow(doc, label, value) {
+function metaRow(doc, label, value, color) {
   doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED).text(label, 50, doc.y, { width: 150, continued: false });
   const y = doc.y - 11;
-  doc.font('Helvetica').fontSize(10).fillColor(INK).text(value || '—', 205, y);
+  doc.font('Helvetica').fontSize(10).fillColor(color || INK).text(value || '—', 205, y);
 }
 
 async function ticketReportPdf(ticketId, { internal = false } = {}) {
@@ -59,13 +59,13 @@ async function ticketReportPdf(ticketId, { internal = false } = {}) {
 
   sectionTitle(doc, 'Report Metadata');
   metaRow(doc, 'Ticket ID', t.ticket_no);
+  metaRow(doc, 'Status', t.status, ACCENT);
   metaRow(doc, 'Customer Company', t.company_name);
   metaRow(doc, 'Project', t.project_name);
   metaRow(doc, 'Raised By', t.creator_name || '—');
   metaRow(doc, 'Assigned Engineer', t.engineer_name || 'Unassigned');
   metaRow(doc, 'Issued', `${fmtDateTime(t.issued_at)}  (${daysSince(t.issued_at)} days open)`);
   metaRow(doc, 'Last Updated', fmtDateTime(t.updated_at));
-  doc.font('Helvetica-Bold').fontSize(10).fillColor(ACCENT).text(t.status, 205, doc.y - 11);
 
   sectionTitle(doc, 'Problem Statement');
   doc.fillColor(INK).text(t.description || '—', 50, doc.y, { align: 'left' });

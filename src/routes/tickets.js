@@ -3,7 +3,7 @@ const fs = require('fs');
 const db = require('../db');
 const { flash } = require('../middleware/auth');
 const { getTicket, setStatus, setAssignee, logWork, STATUSES } = require('../lib/tickets');
-const { upload, cleanupFiles, attachmentPath } = require('../lib/upload');
+const { upload, cleanupFiles, attachmentPath, persistAttachments } = require('../lib/upload');
 const { audit, isImage } = require('../lib/helpers');
 const { ticketReportPdf } = require('../lib/pdf');
 
@@ -71,7 +71,8 @@ router.post('/:id/worklog', loadAndAuthorize, upload.array('attachments'), (req,
     if (status && STATUSES.includes(status) && status !== res.locals.ticket.status)
       setStatus(res.locals.ticket.id, status, res.locals.user.id);
     if (req.files && req.files.length) {
-      const names = req.files.map(f => f.originalname).join(', ');
+      const saved = persistAttachments(req.files, res.locals.ticket.id, res.locals.user.id);
+      const names = saved.map(f => f.filename).join(', ');
       logWork({ ticketId: res.locals.ticket.id, authorId: res.locals.user.id, action: 'Attachment',
         workDone: `Uploaded: ${names}`, visibility: 'customer' });
     }

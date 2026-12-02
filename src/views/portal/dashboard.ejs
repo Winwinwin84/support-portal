@@ -6,8 +6,8 @@
     <p class="muted mt0"><%= companyName %></p>
   </div>
   <div class="btn-row">
-    <a class="btn btn-ghost btn-sm" target="_blank" href="/portal/export.csv?inline=1&<%= new URLSearchParams(currentQuery).toString() %>">Export CSV</a>
-    <a class="btn btn-ghost btn-sm" target="_blank" href="/portal/export.pdf?inline=1&<%= new URLSearchParams(currentQuery).toString() %>">Export PDF</a>
+    <a class="btn btn-ghost" target="_blank" href="/portal/export.csv?inline=1&<%= new URLSearchParams(currentQuery).toString() %>">Export CSV</a>
+    <a class="btn btn-ghost" target="_blank" href="/portal/export.pdf?inline=1&<%= new URLSearchParams(currentQuery).toString() %>">Export PDF</a>
     <a class="btn btn-terra" href="/portal/new">+ New Ticket</a>
   </div>
 </div>
@@ -31,8 +31,8 @@
     <div class="f"><label>Search</label><input type="text" name="q" placeholder="Title or ID…" value="<%= filters.q || '' %>"></div>
     <div class="f"><label>&nbsp;</label>
       <div class="btn-row">
-        <button class="btn btn-primary btn-sm">Apply</button>
-        <a class="btn btn-ghost btn-sm" href="/portal">Clear</a>
+        <button class="btn btn-primary">Apply</button>
+        <a class="btn btn-ghost" href="/portal">Clear</a>
       </div>
     </div>
   </form>

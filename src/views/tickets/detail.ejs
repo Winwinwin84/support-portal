@@ -7,9 +7,11 @@
 <div class="card">
   <div class="card-title-row">
     <div>
-      <h1 style="margin-bottom:2px"><%= ticket.title %></h1>
-      <span class="mono muted" style="font-family:ui-monospace,Consolas,monospace"><%= ticket.ticket_no %></span>
-      <span class="pill <%= ticket.status.replace(/\s/g,'') %>"><%= ticket.status %></span>
+      <h1 class="report-title"><%= ticket.title %></h1>
+      <div class="report-id-row">
+        <span class="muted"><%= ticket.ticket_no %></span>
+        <span class="pill <%= ticket.status.replace(/\s/g,'') %>"><%= ticket.status %></span>
+      </div>
     </div>
     <a class="btn btn-terra" href="/tickets/<%= ticket.id %>/report.pdf?inline=1" target="_blank">⬇ Export Service Report (PDF)</a>
   </div>
@@ -80,7 +82,7 @@
       <select name="status">
         <% STATUSES.forEach(s => { %><option value="<%= s %>" <%= ticket.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
       </select>
-      <div class="form-actions"><button class="btn btn-primary btn-sm">Set Status</button></div>
+      <div class="form-actions"><button class="btn btn-primary">Set Status</button></div>
     </form>
     <h2 style="margin-top:18px">Assign Engineer</h2>
     <form method="post" action="/tickets/<%= ticket.id %>/assign">
@@ -88,7 +90,7 @@
         <option value="">— Unassigned —</option>
         <% engineers.forEach(e => { %><option value="<%= e.id %>" <%= ticket.assignee_id === e.id ? 'selected' : '' %>><%= e.name %></option><% }) %>
       </select>
-      <div class="form-actions"><button class="btn btn-primary btn-sm">Assign</button></div>
+      <div class="form-actions"><button class="btn btn-primary">Assign</button></div>
     </form>
   </div>
 
