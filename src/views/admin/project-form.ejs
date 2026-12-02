@@ -3,7 +3,7 @@
 <div class="breadcrumb"><a href="/admin/projects">Projects</a><% if (project) { %> / <%= project.name %><% } %></div>
 <h1><%= project ? 'Configure Project: ' + project.name : 'New Project' %></h1>
 
-<div class="card" style="max-width:720px">
+<div class="card card-form">
   <h2><%= project ? 'Project Details' : 'Create Project' %></h2>
   <form method="post" action="<%= project ? '/admin/projects/' + project.id : '/admin/projects' %>">
     <label>Customer Company *</label>
@@ -20,7 +20,7 @@
 </div>
 
 <% if (project) { %>
-<div class="card" style="max-width:860px">
+<div class="card card-form">
   <h2>Custom Ticket Form Fields</h2>
   <p class="muted" style="font-size:.86rem">These fields render dynamically on the customer's ticket form when this project is selected.</p>
   <% fields.forEach(f => { %>
@@ -59,7 +59,7 @@
   </fieldset>
 </div>
 
-<div class="card" style="max-width:720px">
+<div class="card card-form">
   <h2>Daily Digest Recipients</h2>
   <p class="muted" style="font-size:.86rem">These addresses receive the automated 01:00 open-ticket digest for this project.</p>
   <div class="table-wrap">
