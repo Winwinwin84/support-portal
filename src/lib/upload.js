@@ -43,9 +43,9 @@ function cleanupFiles(files) {
 
 function attachmentPath(storedName) {
   // Guard against path traversal
-  const base = attachmentsDir();
+  const base = path.resolve(attachmentsDir());
   const full = path.join(base, path.basename(storedName));
-  return full.startsWith(path.resolve(base)) ? full : null;
+  return full.startsWith(base) ? full : null;
 }
 
 module.exports = { upload, persistAttachments, cleanupFiles, attachmentPath };
