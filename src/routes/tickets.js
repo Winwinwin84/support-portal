@@ -2,7 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const db = require('../db');
 const { flash } = require('../middleware/auth');
-const { getTicket, setStatus, setAssignee, logWork, STATUSES } = require('../lib/tickets');
+const { getTicket, setStatus, setAssignee, logWork, STATUSES, visibleProjectIds } = require('../lib/tickets');
 const { upload, cleanupFiles, attachmentPath, persistAttachments } = require('../lib/upload');
 const { audit, isImage } = require('../lib/helpers');
 const { ticketReportPdf } = require('../lib/pdf');
@@ -16,6 +16,9 @@ function loadAndAuthorize(req, res, next) {
   const isStaff = u.role === 'staff';
   if (!isStaff && t.company_id !== u.company_id)
     return res.status(403).render('error', { message: 'You do not have access to this ticket.' });
+  // customer users only see tickets in projects allocated to them
+  if (!isStaff && !visibleProjectIds(u).includes(t.project_id))
+    return res.status(403).render('error', { message: 'You are not allocated to this project.' });
   res.locals.ticket = t;
   res.locals.isStaff = isStaff;
   next();

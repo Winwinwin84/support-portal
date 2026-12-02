@@ -47,6 +47,15 @@ CREATE TABLE IF NOT EXISTS project_digest_emails (
   UNIQUE (project_id, email)
 );
 
+-- Customer users allocated to a project. A project with NO rows here is
+-- visible to every customer user of its company; once anyone is allocated,
+-- only the allocated users can see the project and its tickets.
+CREATE TABLE IF NOT EXISTS project_users (
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (project_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS tickets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ticket_no TEXT NOT NULL UNIQUE,             -- TKT-2026-0042

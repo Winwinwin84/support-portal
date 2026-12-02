@@ -141,6 +141,31 @@ async function main() {
   r = await req('/portal/export.csv', { jar: cust });
   check('customer CSV default is attachment', (r.headers.get('content-disposition') || '').startsWith('attachment'));
 
+  console.log('\n— Project user allocation —');
+  const dbx = require('../src/db');
+  const gxProj = dbx.prepare(`SELECT id FROM projects WHERE name=?`).get('Packaging' + S).id;
+  const bobId = dbx.prepare(`SELECT id FROM users WHERE email=?`).get('bob' + S + '@globex.com').id;
+  r = await req('/admin/users', { jar: admin, method: 'POST', form: { role: 'customer', email: 'carl' + S + '@globex.com', name: 'Carl Globex', password: 'secret123', company_id: globexId } });
+  check('admin creates second Globex user', [302, 303].includes(r.status), `got ${r.status}`);
+  const carlId = dbx.prepare(`SELECT id FROM users WHERE email=?`).get('carl' + S + '@globex.com').id;
+  const carl = newJar();
+  await login(carl, 'customer', 'carl' + S + '@globex.com', 'secret123');
+
+  r = await req(`/admin/projects/${gxProj}/users`, { jar: admin, method: 'POST', form: { user_ids: String(carlId) } });
+  check('admin allocates project to Carl only', [302, 303].includes(r.status), `got ${r.status}`);
+  r = await req('/portal', { jar: bob });
+  check('unallocated user no longer sees project tickets', !(await text(r)).includes('Globex secret job'));
+  r = await req(`/tickets/${gxId}`, { jar: bob });
+  check('unallocated user blocked from ticket detail', r.status === 403, `got ${r.status}`);
+  r = await req('/portal', { jar: carl });
+  check('allocated user sees project tickets', (await text(r)).includes('Globex secret job'));
+  r = await req(`/tickets/${gxId}`, { jar: carl });
+  check('allocated user can open ticket detail', r.status === 200, `got ${r.status}`);
+  r = await req(`/admin/projects/${gxProj}/users`, { jar: admin, method: 'POST', form: {} });
+  check('allocation cleared', [302, 303].includes(r.status), `got ${r.status}`);
+  r = await req('/portal', { jar: bob });
+  check('project open to whole company after clear', (await text(r)).includes('Globex secret job'));
+
   console.log('\n— Ticket lifecycle —');
   // required custom field enforcement on customer form (fields render client-side from JSON defs)
   const portalNew = await text(await req('/portal/new', { jar: cust }));

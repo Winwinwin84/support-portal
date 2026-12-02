@@ -87,5 +87,39 @@
     <button class="btn btn-primary">Add</button>
   </form>
 </div>
+
+<div class="card">
+  <h2>Customer User Access</h2>
+  <p class="muted" style="font-size:.86rem">
+    Tick the customer users of <strong><%= project.company_name %></strong> who may access this project.
+    Allocated users only see tickets for their allocated projects.
+    <% const anyAllocated = custUsers.some(u => u.allocated); %>
+    <% if (!anyAllocated) { %>
+      <em>No users are allocated yet, so this project is currently visible to every customer user of the company.</em>
+    <% } %>
+  </p>
+  <% if (custUsers.length) { %>
+    <form method="post" action="/admin/projects/<%= project.id %>/users">
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th style="width:44px"></th><th>User ID</th><th>Name</th><th>Email</th></tr></thead>
+          <tbody>
+          <% custUsers.forEach(u => { %>
+            <tr>
+              <td><input type="checkbox" name="user_ids" value="<%= u.id %>" <%= u.allocated ? 'checked' : '' %> style="width:auto;height:auto"></td>
+              <td class="mono"><%= u.user_id %></td>
+              <td><%= u.name %><%= u.active ? '' : ' <span class="pill">inactive</span>' %></td>
+              <td class="muted"><%= u.email || '—' %></td>
+            </tr>
+          <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary">Save Allocation</button></div>
+    </form>
+  <% } else { %>
+    <p class="muted">This company has no customer users yet.</p>
+  <% } %>
+</div>
 <% } %>
 <%- include('../partials/footer') %>

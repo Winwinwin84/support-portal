@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { requireCustomer, requireLogin, flash } = require('../middleware/auth');
-const { parseFilters, queryTickets, createTicket, exportRows, STATUSES } = require('../lib/tickets');
+const { parseFilters, queryTickets, createTicket, exportRows, STATUSES, visibleProjectIds } = require('../lib/tickets');
 const { upload, cleanupFiles } = require('../lib/upload');
 const { audit } = require('../lib/helpers');
 const { ticketListPdf } = require('../lib/pdf');
@@ -9,9 +9,13 @@ const { ticketListPdf } = require('../lib/pdf');
 const router = express.Router();
 router.use(requireCustomer);
 
-// Tenant-scoped project list for the logged-in customer's company only.
+// Tenant-scoped project list for the logged-in customer: their company's
+// projects, further limited to the ones their user is allocated to
+// (projects with no allocations remain visible to the whole company).
 function myProjects(user) {
-  return db.prepare(`SELECT * FROM projects WHERE company_id=? ORDER BY name`).all(user.company_id);
+  const ids = visibleProjectIds(user);
+  if (!ids.length) return [];
+  return db.prepare(`SELECT * FROM projects WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY name`).all(...ids);
 }
 function projectFields(projectIds) {
   if (!projectIds.length) return [];
@@ -20,8 +24,9 @@ function projectFields(projectIds) {
 }
 function buildFilter(req, user) {
   const f = parseFilters(req.query, { companyId: user.company_id });
-  // hard tenant guard: never allow a foreign project filter
-  if (f.projectId && !myProjects(user).some(p => p.id === f.projectId)) f.projectId = null;
+  f.projectIds = visibleProjectIds(user);
+  // hard tenant guard: never allow a foreign or unallocated project filter
+  if (f.projectId && !f.projectIds.includes(f.projectId)) f.projectId = null;
   return f;
 }
 
@@ -30,6 +35,14 @@ function statusCounts(f) {
   const where = ['t.company_id = @cid'];
   const params = { cid: f.companyId };
   if (f.projectId) { where.push('t.project_id = @pid'); params.pid = f.projectId; }
+  if (f.projectIds) {
+    if (!f.projectIds.length) where.push('1 = 0');
+    else {
+      const names = f.projectIds.map((_, i) => `@vp${i}`);
+      f.projectIds.forEach((id, i) => { params['vp' + i] = id; });
+      where.push(`t.project_id IN (${names.join(',')})`);
+    }
+  }
   if (f.from) { where.push('date(t.issued_at) >= @from'); params.from = f.from; }
   if (f.to) { where.push('date(t.issued_at) <= @to'); params.to = f.to; }
   if (f.q) { where.push('(t.title LIKE @q OR t.ticket_no LIKE @q OR t.description LIKE @q)'); params.q = `%${f.q}%`; }
@@ -65,6 +78,8 @@ router.post('/new', upload.array('attachments'), (req, res) => {
     for (const [k, v] of Object.entries(req.body)) {
       if (k.startsWith('field_')) fieldValues[k.slice(6)] = v;
     }
+    if (!visibleProjectIds(user).includes(+req.body.project_id))
+      throw Object.assign(new Error('You are not allocated to that project.'), { status: 403 });
     const ticketId = createTicket({
       projectId: +req.body.project_id, companyId: user.company_id, userId: user.id,
       title: title.trim(), description, fieldValues, files: req.files

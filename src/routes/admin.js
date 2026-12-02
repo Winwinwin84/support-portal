@@ -91,10 +91,36 @@ router.get('/projects/:id/edit', (req, res) => {
   if (!project) return res.status(404).render('error', { message: 'Project not found' });
   const fields = db.prepare(`SELECT * FROM project_fields WHERE project_id=? ORDER BY sort_order, id`).all(project.id);
   const emails = db.prepare(`SELECT * FROM project_digest_emails WHERE project_id=? ORDER BY email`).all(project.id);
+  const custUsers = db.prepare(`
+    SELECT u.*, (SELECT 1 FROM project_users pu WHERE pu.project_id=? AND pu.user_id=u.id) AS allocated
+    FROM users u WHERE u.role='customer' AND u.company_id=? ORDER BY u.name`).all(project.id, project.company_id);
   res.render('admin/project-form', {
-    project, fields, emails,
+    project, fields, emails, custUsers,
     companies: db.prepare(`SELECT * FROM companies ORDER BY name`).all()
   });
+});
+// Allocate customer users (same company) to this project. Empty selection = open to whole company.
+router.post('/projects/:id/users', (req, res) => {
+  const pid = +req.params.id;
+  const project = db.prepare(`SELECT * FROM projects WHERE id=?`).get(pid);
+  if (!project) return res.status(404).send('Project not found');
+  const ids = [].concat(req.body.user_ids || []).map(Number).filter(n => n > 0);
+  // only accept users of the project's own company
+  const valid = ids.length
+    ? db.prepare(`SELECT id FROM users WHERE id IN (${ids.map(() => '?').join(',')}) AND role='customer' AND company_id=?`)
+        .all(...ids, project.company_id).map(r => r.id)
+    : [];
+  db.transaction(() => {
+    db.prepare(`DELETE FROM project_users WHERE project_id=?`).run(pid);
+    const ins = db.prepare(`INSERT OR IGNORE INTO project_users (project_id, user_id) VALUES (?,?)`);
+    valid.forEach(uid => ins.run(pid, uid));
+  })();
+  audit(res.locals.user.id, 'project.users_allocate',
+    `project=${project.name} users=[${valid.join(',')}]`);
+  flash(req, 'success', valid.length
+    ? `Project allocated to ${valid.length} customer user(s). They will only see this project's tickets.`
+    : 'Allocation cleared — the project is visible to all customer users of the company.');
+  res.redirect('/admin/projects/' + pid + '/edit');
 });
 router.post('/projects/:id', (req, res) => {
   const { company_id, name = '', description = '' } = req.body;

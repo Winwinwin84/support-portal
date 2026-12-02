@@ -16,10 +16,31 @@ function parseFilters(q, opts = {}) {
   return f;
 }
 
+// Projects a user may see. Staff: null (no restriction). Customer: projects of
+// their company that either have no allocations yet (open to the whole company)
+// or explicitly include this user.
+function visibleProjectIds(user) {
+  if (!user || user.role !== 'customer') return null;
+  return db.prepare(`
+    SELECT p.id FROM projects p
+    WHERE p.company_id = ?
+      AND ( NOT EXISTS (SELECT 1 FROM project_users pu WHERE pu.project_id = p.id)
+            OR EXISTS (SELECT 1 FROM project_users pu WHERE pu.project_id = p.id AND pu.user_id = ?) )
+    ORDER BY p.name`).all(user.company_id, user.id).map(p => p.id);
+}
+
 function queryTickets(f = {}) {
   const where = [], params = {};
   if (f.companyId) { where.push('t.company_id = @cid'); params.cid = f.companyId; }
   if (f.projectId) { where.push('t.project_id = @pid'); params.pid = f.projectId; }
+  if (f.projectIds) {
+    if (!f.projectIds.length) where.push('1 = 0');
+    else {
+      const names = f.projectIds.map((_, i) => `@vp${i}`);
+      f.projectIds.forEach((id, i) => { params['vp' + i] = id; });
+      where.push(`t.project_id IN (${names.join(',')})`);
+    }
+  }
   if (f.status) { where.push('t.status = @status'); params.status = f.status; }
   if (f.engineerId) { where.push('t.assignee_id = @eng'); params.eng = f.engineerId; }
   if (f.from) { where.push(`date(t.issued_at) >= @from`); params.from = f.from; }
@@ -99,4 +120,4 @@ function exportRows(tickets) {
   ];
 }
 
-module.exports = { STATUSES, OPEN_STATUSES, parseFilters, queryTickets, getTicket, touchTicket, logWork, setStatus, setAssignee, createTicket, exportRows };
+module.exports = { STATUSES, OPEN_STATUSES, parseFilters, queryTickets, getTicket, touchTicket, logWork, setStatus, setAssignee, createTicket, exportRows, visibleProjectIds };
