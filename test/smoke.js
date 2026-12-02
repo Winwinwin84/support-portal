@@ -174,6 +174,10 @@ async function main() {
   const projEdit2 = await text(await req(`/admin/projects/${gxProj}/edit`, { jar: admin }));
   check('team save keeps customer allocation', projEdit2.includes(`name="user_ids" value="${bobId}" checked`));
   check('team save shows staff member', projEdit2.includes('System Administrator'));
+  r = await req(`/admin/projects/${gxProj}/users`, { jar: admin, method: 'POST', form: { user_ids: String(bobId) } });
+  check('customer save keeps team allocation',
+    (await text(await req(`/admin/projects/${gxProj}/edit`, { jar: admin })))
+      .includes('name="user_ids" value="1" checked'), 'staff checkbox lost after customer save');
   const projList2 = await text(await req('/admin/projects', { jar: admin }));
   check('project list shows customer user', projList2.includes('Bob Globex'));
   check('project list shows internal team member', projList2.includes('System Administrator'));

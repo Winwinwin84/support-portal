@@ -118,7 +118,7 @@ router.post('/projects/:id/users', (req, res) => {
         .all(...ids, project.company_id).map(r => r.id)
     : [];
   db.transaction(() => {
-    db.prepare(`DELETE FROM project_users WHERE project_id=?`).run(pid);
+    db.prepare(`DELETE FROM project_users WHERE project_id=? AND user_id IN (SELECT id FROM users WHERE role='customer')`).run(pid);
     const ins = db.prepare(`INSERT OR IGNORE INTO project_users (project_id, user_id) VALUES (?,?)`);
     valid.forEach(uid => ins.run(pid, uid));
   })();
