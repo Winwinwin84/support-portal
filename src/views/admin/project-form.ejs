@@ -20,21 +20,21 @@
 </div>
 
 <% if (project) { %>
-<div class="card" style="max-width:720px">
+<div class="card" style="max-width:860px">
   <h2>Custom Ticket Form Fields</h2>
   <p class="muted" style="font-size:.86rem">These fields render dynamically on the customer's ticket form when this project is selected.</p>
   <% fields.forEach(f => { %>
     <form method="post" action="/admin/fields/<%= f.id %>/update">
       <div class="field-row">
         <input type="text" name="label" value="<%= f.label %>" style="flex:2;min-width:150px" required>
-        <select name="type" style="width:120px">
+        <select name="type" style="width:130px">
           <% ['text','textarea','date','select'].forEach(t => { %><option value="<%= t %>" <%= f.type === t ? 'selected' : '' %>><%= t %></option><% }) %>
         </select>
         <input type="text" name="options" placeholder="options, comma, separated" style="flex:2;min-width:150px"
                value="<%= f.type === 'select' ? JSON.parse(f.options || '[]').join(', ') : '' %>">
         <label class="checkbox-row" style="margin:0"><input type="checkbox" name="required" value="1" <%= f.required ? 'checked' : '' %>> Required</label>
-        <button class="btn btn-ghost btn-sm">Save</button>
-        <button class="btn btn-danger btn-sm" formaction="/admin/fields/<%= f.id %>/delete"
+        <button class="btn btn-ghost">Save</button>
+        <button class="btn btn-danger" formaction="/admin/fields/<%= f.id %>/delete"
                 onclick="return confirm('Delete field &quot;<%= f.label %>&quot;?')"
                 formmethod="post">Delete</button>
       </div>
@@ -47,13 +47,13 @@
     <form method="post" action="/admin/projects/<%= project.id %>/fields">
       <div class="field-row">
         <input type="text" name="label" placeholder="Field label *" style="flex:2;min-width:150px" required>
-        <select name="type" style="width:120px">
+        <select name="type" style="width:130px">
           <option value="text">text</option><option value="textarea">textarea</option>
           <option value="date">date</option><option value="select">select</option>
         </select>
         <input type="text" name="options" placeholder="options, comma, separated" style="flex:2;min-width:150px">
         <label class="checkbox-row" style="margin:0"><input type="checkbox" name="required" value="1"> Required</label>
-        <button class="btn btn-primary btn-sm">Add Field</button>
+        <button class="btn btn-primary">Add Field</button>
       </div>
     </form>
   </fieldset>
