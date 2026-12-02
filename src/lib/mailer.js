@@ -5,7 +5,7 @@ function transporterConfigured() {
   return !!getSetting('smtp_host');
 }
 
-function sendMail({ to, subject, html, attachments }) {
+function sendMail({ to, subject, html, text, attachments }) {
   return new Promise((resolve) => {
     const host = getSetting('smtp_host');
     if (!host) return resolve({ ok: false, error: 'SMTP host is not configured (Admin → System Settings)' });
@@ -18,10 +18,15 @@ function sendMail({ to, subject, html, attachments }) {
         host, port, secure,
         auth: user ? { user, pass } : undefined
       });
+      // Proper "Display Name <addr>" From + plain-text alternative: both improve spam scores
+      const addr = getSetting('smtp_from') || user || 'support@localhost';
+      const fromName = (getSetting('company_name') || 'Support').replace(/"/g, '');
       transporter.sendMail({
-        from: getSetting('smtp_from') || user || 'support@localhost',
+        from: `"${fromName} Support" <${addr}>`,
         to: Array.isArray(to) ? to.join(',') : to,
-        subject, html,
+        subject,
+        text: text || undefined,
+        html,
         attachments: attachments && attachments.length ? attachments : undefined
       }, (err) => {
         if (err) resolve({ ok: false, error: err.message });

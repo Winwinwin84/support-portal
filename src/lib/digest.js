@@ -26,7 +26,9 @@ function buildDigestHtml(companyName, projectName, tickets) {
       <td style="padding:8px;border:1px solid #e5e0d8;text-align:center">${daysSince(t.issued_at)}</td>
       <td style="padding:8px;border:1px solid #e5e0d8">${esc(latestWorkSummary(t.id))}</td>
     </tr>`).join('');
-  return `
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Daily Open Ticket Digest — ${esc(projectName)}</title></head>
+<body style="margin:0">
   <div style="background:#faf9f6;padding:24px">
     <div style="max-width:860px;margin:0 auto;background:#fff;border:1px solid #e5e0d8;border-radius:10px;overflow:hidden">
       <div style="background:#5f7a61;color:#faf9f6;padding:20px 24px">
@@ -50,7 +52,21 @@ function buildDigestHtml(companyName, projectName, tickets) {
         <p style="margin-top:18px;color:#8a857c">A PDF copy of this digest is attached. This is an automated report from the ${esc(company)} Support Portal.</p>
       </div>
     </div>
-  </div>`;
+  </div>
+</body></html>`;
+}
+
+// Plain-text alternative part: HTML-only mail is a common spam trigger.
+function buildDigestText(companyName, projectName, tickets) {
+  const company = getSetting('company_name');
+  const lines = tickets.map(t =>
+    `  ${t.ticket_no} | ${t.status} | ${daysSince(t.issued_at)}d open | ${t.title}\n` +
+    `    Latest: ${latestWorkSummary(t.id).replace(/\s+/g, ' ').slice(0, 160)}`);
+  return `${company} — Daily Open Ticket Digest\n` +
+    `${companyName} · Project: ${projectName} · ${new Date().toDateString()}\n\n` +
+    `${tickets.length} ticket(s) currently active:\n\n${lines.join('\n')}\n\n` +
+    `A PDF copy of this digest is attached.\n` +
+    `Automated report from the ${company} Support Portal.`;
 }
 
 async function runDigest({ manual = false } = {}) {
@@ -82,8 +98,9 @@ async function runDigest({ manual = false } = {}) {
     }
     const res = await sendMail({
       to: recipients,
-      subject: `[Open Tickets] ${p.project_name} — ${tickets.length} active ticket(s)`,
+      subject: `Open tickets summary — ${p.project_name} (${tickets.length} active)`,
       html: buildDigestHtml(p.company_name, p.project_name, tickets),
+      text: buildDigestText(p.company_name, p.project_name, tickets),
       attachments
     });
     results.push({ project: p.project_name, recipients: recipients.length, tickets: tickets.length, ...res });
