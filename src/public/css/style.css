@@ -81,6 +81,18 @@ input[type=file]::file-selector-button {
   border: 0; background: var(--sage); color: #fff; font: inherit; font-size: .82rem; font-weight: 600;
   height: 26px; padding: 0 14px; border-radius: 8px; margin-right: 12px; cursor: pointer;
 }
+/* Custom file picker (JS-enhanced): guarantees the button and label sit centered in the box */
+.file-wrap {
+  display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer;
+}
+.file-wrap:hover { border-color: var(--sage); }
+.file-wrap input[type=file] { display: none; }
+.file-btn {
+  display: inline-flex; align-items: center; height: 26px; padding: 0 14px; border-radius: 8px;
+  background: var(--sage); color: #fff; font-size: .82rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;
+}
+.file-name { color: var(--muted); font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input[type=file]::file-selector-button:hover { background: var(--sage-dark); }
 .checkbox-row { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
 .checkbox-row label { margin: 0; font-weight: 500; }

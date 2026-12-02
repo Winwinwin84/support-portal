@@ -2,5 +2,27 @@
 <footer class="container" style="padding-bottom:32px">
   <small class="muted"><%= brandName %> · Service Traceability Portal</small>
 </footer>
+<script>
+  // Replace native file inputs with a custom picker so the button and label are always centered in the box.
+  document.querySelectorAll('input[type=file]').forEach(inp => {
+    const wrap = document.createElement('label');
+    wrap.className = 'file-wrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    const btn = document.createElement('span');
+    btn.className = 'file-btn';
+    btn.textContent = 'Choose file';
+    const name = document.createElement('span');
+    name.className = 'file-name';
+    name.textContent = 'No file chosen';
+    wrap.appendChild(btn);
+    wrap.appendChild(inp);
+    wrap.appendChild(name);
+    inp.addEventListener('change', () => {
+      name.textContent = inp.files.length === 0 ? 'No file chosen'
+        : inp.files.length === 1 ? inp.files[0].name
+        : inp.files.length + ' files selected';
+    });
+  });
+</script>
 </body>
 </html>
