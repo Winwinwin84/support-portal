@@ -37,7 +37,7 @@ small.muted { font-size: .8rem; }
 /* ---------- Top bar ---------- */
 .topbar { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
 .topbar-inner { display: flex; align-items: center; gap: 24px; height: 62px; }
-.brand { font-family: Georgia, "Times New Roman", serif; font-size: 1.15rem; color: var(--ink); white-space: nowrap; }
+.brand { font-size: 1.15rem; font-weight: 600; color: var(--ink); white-space: nowrap; }
 .brand span { color: var(--terra); }
 .topbar nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
 .topbar nav a { padding: 6px 12px; border-radius: 499px; color: var(--muted); font-size: .9rem; }
@@ -169,8 +169,8 @@ table.data .nowrap { white-space: nowrap; }
 .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
 .login-card { width: 100%; max-width: 460px; }
 .login-brand { text-align: center; margin-bottom: 26px; }
-.login-brand .logo-dot { width: 44px; height: 44px; border-radius: 6px; background: var(--sage); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-family: Georgia, serif; font-size: 1.3rem; margin-bottom: 10px; }
-.login-brand h1 { font-family: Georgia, serif; font-size: 1.5rem; }
+.login-brand .logo-dot { width: 44px; height: 44px; border-radius: 6px; background: var(--sage); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-bottom: 10px; }
+.login-brand h1 { font-size: 1.5rem; }
 .tabs { display: flex; background: var(--bg-alt); border-radius: 6px; padding: 4px; margin-bottom: 22px; }
 .tabs button { flex: 1; border: 0; background: transparent; padding: 9px 6px; border-radius: 4.5px; font: inherit; font-size: .82rem; font-weight: 600; color: var(--muted); cursor: pointer; }
 .tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(45,45,42,.08); }
