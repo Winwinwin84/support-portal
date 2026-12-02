@@ -1,11 +1,12 @@
 <%- include('../partials/header') %>
 <% const pageTitle = project ? 'Edit Project' : 'New Project'; %>
-<% if (project) { %><div class="breadcrumb"><a href="/admin/projects">Projects</a> / <%= project.name %></div><% } %>
+<% const base = (typeof formBase !== 'undefined' && formBase) ? formBase : '/admin'; %>
+<% if (project) { %><div class="breadcrumb"><a href="<%= base === '/admin' ? '/admin/projects' : '/staff' %>">Projects</a> / <%= project.name %></div><% } %>
 <h1><%= project ? 'Configure Project: ' + project.name : 'New Project' %></h1>
 
 <div class="card">
   <h2><%= project ? 'Project Details' : 'Create Project' %></h2>
-  <form method="post" action="<%= project ? '/admin/projects/' + project.id : (typeof formAction !== 'undefined' && formAction ? formAction : '/admin/projects') %>">
+  <form method="post" action="<%= project ? base + '/projects/' + project.id : (typeof formAction !== 'undefined' && formAction ? formAction : '/admin/projects') %>">
     <label>Customer Company *</label>
     <select name="company_id" required>
       <option value="">— Select company —</option>
@@ -24,7 +25,7 @@
   <h2>Custom Ticket Form Fields</h2>
   <p class="muted" style="font-size:.86rem">These fields render dynamically on the customer's ticket form when this project is selected.</p>
   <% fields.forEach(f => { %>
-    <form method="post" action="/admin/fields/<%= f.id %>/update">
+    <form method="post" action="<%= base %>/fields/<%= f.id %>/update">
       <div class="field-row">
         <input type="text" name="label" value="<%= f.label %>" style="flex:2;min-width:150px" required>
         <select name="type" style="width:130px">
@@ -34,7 +35,7 @@
                value="<%= f.type === 'select' ? JSON.parse(f.options || '[]').join(', ') : '' %>">
         <label class="checkbox-row" style="margin:0"><input type="checkbox" name="required" value="1" <%= f.required ? 'checked' : '' %>> Required</label>
         <button class="btn btn-ghost">Save</button>
-        <button class="btn btn-danger" formaction="/admin/fields/<%= f.id %>/delete"
+        <button class="btn btn-danger" formaction="<%= base %>/fields/<%= f.id %>/delete"
                 onclick="return confirm('Delete field &quot;<%= f.label %>&quot;?')"
                 formmethod="post">Delete</button>
       </div>
@@ -44,7 +45,7 @@
 
   <fieldset>
     <legend>Add a field</legend>
-    <form method="post" action="/admin/projects/<%= project.id %>/fields">
+    <form method="post" action="<%= base %>/projects/<%= project.id %>/fields">
       <div class="field-row">
         <input type="text" name="label" placeholder="Field label *" style="flex:2;min-width:150px" required>
         <select name="type" style="width:130px">
@@ -59,6 +60,7 @@
   </fieldset>
 </div>
 
+<% if (base === '/admin') { %>
 <div class="card">
   <h2>Daily Digest Recipients</h2>
   <p class="muted" style="font-size:.86rem">These addresses receive the automated 01:00 open-ticket digest for this project.</p>
@@ -152,5 +154,6 @@
     <p class="muted">No internal team members exist yet.</p>
   <% } %>
 </div>
+<% } %>
 <% } %>
 <%- include('../partials/footer') %>

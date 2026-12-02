@@ -184,6 +184,29 @@ async function main() {
   r = await req(`/tickets/${gxId}`, { jar: admin });
   check('staff sees all tickets regardless of team list', r.status === 200, `got ${r.status}`);
 
+  // engineer self-service project configuration
+  r = await req('/admin/users', { jar: admin, method: 'POST', form: { role: 'staff', user_id: 'ENG' + S.replace('.', ''), email: '', name: 'Self Service Eng', password: 'secret123' } });
+  const eng = newJar();
+  await login(eng, 'staff', 'ENG' + S.replace('.', ''), 'secret123');
+  r = await req(`/staff/projects/${gxProj}/edit`, { jar: eng });
+  const engEdit = await text(r);
+  check('engineer opens staff project configure page', r.status === 200, `got ${r.status}`);
+  check('configure page shows field builder', engEdit.includes('Custom Ticket Form Fields'));
+  check('configure page hides admin-only cards', !engEdit.includes('Customer User Access') && !engEdit.includes('Daily Digest Recipients'));
+  r = await req(`/staff/projects/${gxProj}/fields`, { jar: eng, method: 'POST', form: { label: 'Eng Added Field', type: 'select', options: 'A, B', required: '1' } });
+  check('engineer adds custom field', [302, 303].includes(r.status), `got ${r.status}`);
+  const engEdit2 = await text(await req(`/staff/projects/${gxProj}/edit`, { jar: eng }));
+  check('added field appears on configure page', engEdit2.includes('Eng Added Field'));
+  const engField = dbx.prepare(`SELECT id FROM project_fields WHERE project_id=? AND label=?`).get(gxProj, 'Eng Added Field');
+  r = await req(`/staff/fields/${engField.id}/update`, { jar: eng, method: 'POST', form: { label: 'Eng Added Field 2', type: 'text' } });
+  check('engineer updates custom field', [302, 303].includes(r.status), `got ${r.status}`);
+  r = await req(`/staff/fields/${engField.id}/delete`, { jar: eng, method: 'POST' });
+  check('engineer deletes custom field', [302, 303].includes(r.status), `got ${r.status}`);
+  const engEdit3 = await text(await req(`/staff/projects/${gxProj}/edit`, { jar: eng }));
+  check('deleted field gone', !engEdit3.includes('Eng Added Field'));
+  r = await req('/admin/projects', { jar: eng });
+  check('engineer still blocked from admin area', r.status === 403, `got ${r.status}`);
+
   r = await req('/staff', { jar: admin });
   const boardHtml = await text(r);
   check('staff board shows facet chip rows', (boardHtml.match(/class="status-chips"/g) || []).length === 3);

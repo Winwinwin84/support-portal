@@ -90,12 +90,71 @@ router.post('/projects/new', (req, res) => {
       .run(company.id, name.trim(), description);
     audit(res.locals.user.id, 'project.create', `${name} for ${company.name}`);
     flash(req, 'success', `Project "${name}" created for ${company.name}.`);
-    // admins go configure fields; engineers return to the board
-    res.redirect(res.locals.user.is_admin ? '/admin/projects/' + r.lastInsertRowid + '/edit' : '/staff');
+    // both roles land on a configure page where they can add custom fields
+    res.redirect(res.locals.user.is_admin ? '/admin/projects/' + r.lastInsertRowid + '/edit' : '/staff/projects/' + r.lastInsertRowid + '/edit');
   } catch (e) {
     flash(req, 'error', e.message);
     res.redirect('/staff/projects/new');
   }
+});
+
+// ---- Engineers may configure projects (details + custom fields) without admin ----
+// Digest recipients, customer allocation and internal team rosters stay admin-only.
+const staffProject = id => db.prepare(`SELECT p.*, c.name AS company_name FROM projects p
+  JOIN companies c ON c.id=p.company_id WHERE p.id=?`).get(+id);
+
+router.get('/projects/:id/edit', (req, res) => {
+  const project = staffProject(req.params.id);
+  if (!project) return res.status(404).send('Project not found');
+  res.render('admin/project-form', {
+    project,
+    fields: db.prepare(`SELECT * FROM project_fields WHERE project_id=? ORDER BY sort_order, id`).all(project.id),
+    emails: [], custUsers: [], staffUsers: [],
+    companies: allCompanies(),
+    formBase: '/staff'
+  });
+});
+router.post('/projects/:id', (req, res) => {
+  const { company_id, name = '', description = '' } = req.body;
+  try {
+    db.prepare(`UPDATE projects SET company_id=?, name=?, description=? WHERE id=?`)
+      .run(+company_id, name.trim(), description, +req.params.id);
+    flash(req, 'success', 'Project updated.');
+  } catch (e) { flash(req, 'error', e.message); }
+  res.redirect('/staff/projects/' + req.params.id + '/edit');
+});
+router.post('/projects/:id/fields', (req, res) => {
+  const { label = '', type = 'text', options = '', required } = req.body;
+  const pid = +req.params.id;
+  if (!staffProject(pid)) return res.status(404).send('Project not found');
+  if (!label.trim()) { flash(req, 'error', 'Field label is required.'); return res.redirect('/staff/projects/' + pid + '/edit'); }
+  const max = db.prepare(`SELECT COALESCE(MAX(sort_order),0) m FROM project_fields WHERE project_id=?`).get(pid).m;
+  let opts = '[]';
+  if (type === 'select') opts = JSON.stringify(options.split(/[\n,]/).map(s => s.trim()).filter(Boolean));
+  db.prepare(`INSERT INTO project_fields (project_id,label,type,options,required,sort_order) VALUES (?,?,?,?,?,?)`)
+    .run(pid, label.trim(), ['text', 'textarea', 'date', 'select'].includes(type) ? type : 'text',
+      opts, required ? 1 : 0, max + 1);
+  audit(res.locals.user.id, 'project.field_add', `project=${pid} label=${label.trim()}`);
+  flash(req, 'success', 'Field added.');
+  res.redirect('/staff/projects/' + pid + '/edit');
+});
+router.post('/fields/:id/update', (req, res) => {
+  const f = db.prepare(`SELECT * FROM project_fields WHERE id=?`).get(+req.params.id);
+  if (!f) return res.status(404).send('Field not found');
+  const { label = f.label, type = f.type, options = '', required } = req.body;
+  let opts = f.options;
+  if (type === 'select') opts = JSON.stringify(options.split(/[\n,]/).map(s => s.trim()).filter(Boolean));
+  db.prepare(`UPDATE project_fields SET label=?, type=?, options=?, required=? WHERE id=?`)
+    .run(label.trim(), ['text', 'textarea', 'date', 'select'].includes(type) ? type : f.type, opts, required ? 1 : 0, f.id);
+  flash(req, 'success', 'Field updated.');
+  res.redirect('/staff/projects/' + f.project_id + '/edit');
+});
+router.post('/fields/:id/delete', (req, res) => {
+  const f = db.prepare(`SELECT * FROM project_fields WHERE id=?`).get(+req.params.id);
+  if (!f) return res.status(404).send('Field not found');
+  try { db.prepare(`DELETE FROM project_fields WHERE id=?`).run(f.id); flash(req, 'success', 'Field deleted.'); }
+  catch { flash(req, 'error', 'Field has stored ticket values; it cannot be deleted.'); }
+  res.redirect('/staff/projects/' + f.project_id + '/edit');
 });
 
 // ---- Exports ----
