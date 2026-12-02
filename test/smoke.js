@@ -166,6 +166,20 @@ async function main() {
   r = await req('/portal', { jar: bob });
   check('project open to whole company after clear', (await text(r)).includes('Globex secret job'));
 
+  // internal team roster
+  r = await req(`/admin/projects/${gxProj}/users`, { jar: admin, method: 'POST', form: { user_ids: String(bobId) } });
+  check('re-allocated project to Bob', [302, 303].includes(r.status), `got ${r.status}`);
+  r = await req(`/admin/projects/${gxProj}/team`, { jar: admin, method: 'POST', form: { user_ids: '1' } });
+  check('admin sets internal team on project', [302, 303].includes(r.status), `got ${r.status}`);
+  const projEdit2 = await text(await req(`/admin/projects/${gxProj}/edit`, { jar: admin }));
+  check('team save keeps customer allocation', projEdit2.includes(`name="user_ids" value="${bobId}" checked`));
+  check('team save shows staff member', projEdit2.includes('System Administrator'));
+  const projList2 = await text(await req('/admin/projects', { jar: admin }));
+  check('project list shows customer user', projList2.includes('Bob Globex'));
+  check('project list shows internal team member', projList2.includes('System Administrator'));
+  r = await req(`/tickets/${gxId}`, { jar: admin });
+  check('staff sees all tickets regardless of team list', r.status === 200, `got ${r.status}`);
+
   console.log('\n— Ticket lifecycle —');
   // required custom field enforcement on customer form (fields render client-side from JSON defs)
   const portalNew = await text(await req('/portal/new', { jar: cust }));

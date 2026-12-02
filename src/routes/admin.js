@@ -65,7 +65,11 @@ router.get('/projects', (req, res) => {
     SELECT p.*, c.name AS company_name,
       (SELECT COUNT(*) FROM project_fields f WHERE f.project_id=p.id) AS field_count,
       (SELECT COUNT(*) FROM project_digest_emails e WHERE e.project_id=p.id) AS email_count,
-      (SELECT COUNT(*) FROM tickets t WHERE t.project_id=p.id) AS ticket_count
+      (SELECT COUNT(*) FROM tickets t WHERE t.project_id=p.id) AS ticket_count,
+      (SELECT GROUP_CONCAT(u.name, ', ') FROM project_users pu JOIN users u ON u.id=pu.user_id
+        WHERE pu.project_id=p.id AND u.role='customer' ORDER BY u.name) AS customer_users,
+      (SELECT GROUP_CONCAT(u.name, ', ') FROM project_users pu JOIN users u ON u.id=pu.user_id
+        WHERE pu.project_id=p.id AND u.role='staff' ORDER BY u.name) AS team_members
     FROM projects p JOIN companies c ON c.id=p.company_id ORDER BY c.name, p.name`).all();
   res.render('admin/projects', { projects });
 });
@@ -94,8 +98,11 @@ router.get('/projects/:id/edit', (req, res) => {
   const custUsers = db.prepare(`
     SELECT u.*, (SELECT 1 FROM project_users pu WHERE pu.project_id=? AND pu.user_id=u.id) AS allocated
     FROM users u WHERE u.role='customer' AND u.company_id=? ORDER BY u.name`).all(project.id, project.company_id);
+  const staffUsers = db.prepare(`
+    SELECT u.*, (SELECT 1 FROM project_users pu WHERE pu.project_id=? AND pu.user_id=u.id) AS allocated
+    FROM users u WHERE u.role='staff' ORDER BY u.name`).all(project.id);
   res.render('admin/project-form', {
-    project, fields, emails, custUsers,
+    project, fields, emails, custUsers, staffUsers,
     companies: db.prepare(`SELECT * FROM companies ORDER BY name`).all()
   });
 });
@@ -120,6 +127,29 @@ router.post('/projects/:id/users', (req, res) => {
   flash(req, 'success', valid.length
     ? `Project allocated to ${valid.length} customer user(s). They will only see this project's tickets.`
     : 'Allocation cleared — the project is visible to all customer users of the company.');
+  res.redirect('/admin/projects/' + pid + '/edit');
+});
+// Internal team roster for the project. Staff see all tickets regardless of
+// this list; it records who is on the project team (work logs capture authorship).
+router.post('/projects/:id/team', (req, res) => {
+  const pid = +req.params.id;
+  const project = db.prepare(`SELECT * FROM projects WHERE id=?`).get(pid);
+  if (!project) return res.status(404).send('Project not found');
+  const ids = [].concat(req.body.user_ids || []).map(Number).filter(n => n > 0);
+  const valid = ids.length
+    ? db.prepare(`SELECT id FROM users WHERE id IN (${ids.map(() => '?').join(',')}) AND role='staff'`)
+        .all(...ids).map(r => r.id)
+    : [];
+  db.transaction(() => {
+    db.prepare(`DELETE FROM project_users WHERE project_id=? AND user_id IN (SELECT id FROM users WHERE role='staff')`).run(pid);
+    const ins = db.prepare(`INSERT OR IGNORE INTO project_users (project_id, user_id) VALUES (?,?)`);
+    valid.forEach(uid => ins.run(pid, uid));
+  })();
+  audit(res.locals.user.id, 'project.team_allocate',
+    `project=${project.name} staff=[${valid.join(',')}]`);
+  flash(req, 'success', valid.length
+    ? `Internal team set: ${valid.length} member(s) on this project.`
+    : 'Internal team roster cleared.');
   res.redirect('/admin/projects/' + pid + '/edit');
 });
 router.post('/projects/:id', (req, res) => {

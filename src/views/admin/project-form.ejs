@@ -108,7 +108,7 @@
             <tr>
               <td><input type="checkbox" name="user_ids" value="<%= u.id %>" <%= u.allocated ? 'checked' : '' %> style="width:auto;height:auto"></td>
               <td class="mono"><%= u.user_id %></td>
-              <td><%= u.name %><%= u.active ? '' : ' <span class="pill">inactive</span>' %></td>
+              <td><%= u.name %><%- u.active ? '' : ' <span class="pill">inactive</span>' %></td>
               <td class="muted"><%= u.email || '—' %></td>
             </tr>
           <% }) %>
@@ -119,6 +119,37 @@
     </form>
   <% } else { %>
     <p class="muted">This company has no customer users yet.</p>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2>Internal Team</h2>
+  <p class="muted" style="font-size:.86rem">
+    Tick the engineering team members assigned to this project. Internal staff can see and work on
+    <strong>all</strong> tickets regardless of this list — it records the project team, and every ticket
+    progress entry already logs which team member added it.
+  </p>
+  <% if (staffUsers.length) { %>
+    <form method="post" action="/admin/projects/<%= project.id %>/team">
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th style="width:44px"></th><th>User ID</th><th>Name</th><th>Email</th></tr></thead>
+          <tbody>
+          <% staffUsers.forEach(u => { %>
+            <tr>
+              <td><input type="checkbox" name="user_ids" value="<%= u.id %>" <%= u.allocated ? 'checked' : '' %> style="width:auto;height:auto"></td>
+              <td class="mono"><%= u.user_id %></td>
+              <td><%= u.name %><%- u.active ? '' : ' <span class="pill">inactive</span>' %><%- u.is_admin ? ' <span class="pill">admin</span>' : '' %></td>
+              <td class="muted"><%= u.email || '—' %></td>
+            </tr>
+          <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary">Save Team</button></div>
+    </form>
+  <% } else { %>
+    <p class="muted">No internal team members exist yet.</p>
   <% } %>
 </div>
 <% } %>

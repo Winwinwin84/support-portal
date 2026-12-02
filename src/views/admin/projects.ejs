@@ -8,12 +8,14 @@
 <div class="card">
   <div class="table-wrap">
     <table class="data">
-      <thead><tr><th>Company</th><th>Project</th><th>Custom Fields</th><th>Digest Emails</th><th>Tickets</th><th></th></tr></thead>
+      <thead><tr><th>Company</th><th>Project</th><th>Customer Users</th><th>Internal Team</th><th>Custom Fields</th><th>Digest Emails</th><th>Tickets</th><th></th></tr></thead>
       <tbody>
       <% projects.forEach(p => { %>
         <tr>
           <td><%= p.company_name %></td>
           <td><b><%= p.name %></b><br><small class="muted"><%= p.description %></small></td>
+          <td><%= p.customer_users || '—' %></td>
+          <td><%= p.team_members || '—' %></td>
           <td><%= p.field_count %></td>
           <td><%= p.email_count %></td>
           <td><%= p.ticket_count %></td>
