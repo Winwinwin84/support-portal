@@ -58,7 +58,7 @@ small.muted { font-size: .8rem; }
 @media (max-width: 900px) { .grid.cols-2, .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; } }
 
 .stat { text-align: center; display: flex; flex-direction: column; justify-content: center; }
-.stat .num { font-size: 2.8rem; font-weight: 600; color: var(--sage-dark); line-height: 1.1; }
+.stat .num { font-size: 5.6rem; font-weight: 600; color: var(--sage-dark); line-height: 1.05; }
 .stat .lbl { color: var(--muted); font-size: .85rem; }
 
 /* ---------- Forms ---------- */
