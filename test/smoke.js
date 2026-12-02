@@ -385,6 +385,16 @@ async function main() {
   const cvRow = dbu.prepare(`SELECT role FROM users WHERE id=?`).get(cvId);
   check('clearing customer company converts to internal', cvRow && cvRow.role === 'staff', `got ${cvRow && cvRow.role}`);
 
+  console.log('\n— Company => customer role —');
+  const wcUid = 'WCO' + S.replace('.', '').toUpperCase();
+  await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: wcUid, email: '', name: 'Staff With Company', password: 'secret123', role: 'staff', company_id: globexId } });
+  const wcRow = dbu.prepare(`SELECT role FROM users WHERE user_id=?`).get(wcUid);
+  check('create with company forces customer role', wcRow && wcRow.role === 'customer', `got ${wcRow && wcRow.role}`);
+  // assigning a company to an internal user converts them to customer
+  await req(`/admin/users/${cvId}/update`, { jar: admin, method: 'POST', form: { user_id: cvUid, name: 'Convert Me', email: '', active: '1', company_id: globexId } });
+  const cvRow2 = dbu.prepare(`SELECT role FROM users WHERE id=?`).get(cvId);
+  check('assigning company converts internal to customer', cvRow2 && cvRow2.role === 'customer', `got ${cvRow2 && cvRow2.role}`);
+
   console.log('\n— User management (edit/delete) —');
   const editUid = 'EDT' + S.replace('.', '').toUpperCase();
   await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: editUid, email: '', name: 'Edit Me', password: 'secret123', role: 'staff' } });

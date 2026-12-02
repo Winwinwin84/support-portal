@@ -21,7 +21,7 @@
       <div><label>Email <span class="muted" style="font-weight:400">(optional — User ID can be used to log in)</span></label><input type="text" name="email"></div>
       <div><label>Password *</label><input type="password" name="password" required minlength="6"></div>
       <div>
-        <label>Company <span class="muted" style="font-weight:400">(optional — no company = internal)</span></label>
+        <label>Company <span class="muted" style="font-weight:400">(sets the role — company = Customer, none = Internal)</span></label>
         <select name="company_id" id="u-company">
           <option value="">— none —</option>
           <% companies.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
@@ -32,17 +32,16 @@
     <div class="form-actions"><button class="btn btn-primary">Create User</button></div>
   </form>
   <script>
-    // No company selected => role is forced to Internal Team (mirrors server rule)
+    // Role follows the company (mirrors server rule): company => Customer, no company => Internal Team
     (function () {
       const co = document.getElementById('u-company'), role = document.getElementById('u-role');
       const custOpt = role.querySelector('[value=customer]');
-      let touched = false;
-      role.addEventListener('change', () => { touched = true; });
+      const admin = document.getElementById('ua');
       function sync() {
         const none = !co.value;
         custOpt.disabled = none;
-        if (none) role.value = 'staff';
-        else if (!touched) role.value = 'customer';
+        if (none) { role.value = 'staff'; admin.disabled = false; }
+        else { role.value = 'customer'; admin.checked = false; admin.disabled = true; }
       }
       co.addEventListener('change', sync);
       sync();

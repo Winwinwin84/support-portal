@@ -231,9 +231,9 @@ router.post('/users', (req, res) => {
     const emailClean = email.trim().toLowerCase();
     if (emailClean && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailClean)) throw new Error('Enter a valid email address (or leave it blank).');
     if (!name.trim() || !password) throw new Error('Name and password are required.');
-    // Rule: no company selected => internal team member (customer users must belong to a company)
+    // Rule: company assigned => customer user; no company => internal team (admins exempt)
     const cid = +company_id || null;
-    const finalRole = cid ? (role === 'staff' ? 'staff' : 'customer') : 'staff';
+    const finalRole = cid && !is_admin ? 'customer' : 'staff';
     const uid = user_id.trim() || defaultUserId(finalRole);
     db.prepare(`INSERT INTO users (user_id,email,password_hash,name,role,is_admin,company_id) VALUES (?,?,?,?,?,?,?)`)
       .run(uid, emailClean || null, hashPassword(password), name.trim(),
@@ -255,9 +255,9 @@ router.post('/users/:id/update', (req, res) => {
     const uid = String(user_id || '').trim() || u.user_id;
     if (!uid) throw new Error('User ID is required.');
     if (!String(name || '').trim()) throw new Error('Name is required.');
-    // Rule: clearing the company of a customer user converts them to internal team
+    // Rule: company assigned => customer user; company cleared => internal team (admins exempt)
     const cid = +company_id || null;
-    const role = (u.role === 'customer' && !cid) ? 'staff' : u.role;
+    const role = cid && !u.is_admin ? 'customer' : (u.role === 'customer' && !cid ? 'staff' : u.role);
     const converted = role !== u.role;
     db.prepare(`UPDATE users SET user_id=?, name=?, email=?, role=?, company_id=?, is_admin=?, active=?, password_hash=COALESCE(?,password_hash) WHERE id=?`)
       .run(uid, name.trim(), emailClean || null, role, cid,
@@ -265,7 +265,9 @@ router.post('/users/:id/update', (req, res) => {
         password ? hashPassword(password) : null, u.id);
     audit(res.locals.user.id, 'user.update', uid);
     flash(req, 'success', converted
-      ? 'User updated — no company selected, so the account was converted to Internal Team.'
+      ? (role === 'staff'
+        ? 'User updated — no company selected, so the account was converted to Internal Team.'
+        : 'User updated — a company is assigned, so the account was converted to Customer User.')
       : 'User updated.');
   } catch (e) {
     flash(req, 'error', /UNIQUE/.test(e.message) ? 'That User ID or email is already taken.' : e.message);
