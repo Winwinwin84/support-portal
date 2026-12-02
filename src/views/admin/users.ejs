@@ -18,7 +18,7 @@
       </div>
       <div><label>User ID <span class="muted" style="font-weight:400">(auto if blank)</span></label><input type="text" name="user_id"></div>
       <div><label>Full Name *</label><input type="text" name="name" required></div>
-      <div><label>Email *</label><input type="email" name="email" required></div>
+      <div><label>Email <span class="muted" style="font-weight:400">(optional — User ID can be used to log in)</span></label><input type="text" name="email"></div>
       <div><label>Password *</label><input type="password" name="password" required minlength="6"></div>
       <div>
         <label>Company (customers)</label>
@@ -42,7 +42,7 @@
         <tr>
           <td><input type="text" name="name" value="<%= u.name %>" form="<%= fid %>" style="min-width:130px"></td>
           <td class="mono"><%= u.user_id %></td>
-          <td><input type="email" name="email" value="<%= u.email %>" form="<%= fid %>" style="min-width:170px"></td>
+          <td><input type="text" name="email" value="<%= u.email || '' %>" form="<%= fid %>" style="min-width:170px" placeholder="— none —"></td>
           <td class="nowrap">
             <%= u.role === 'staff' ? 'Internal' : 'Customer' %>
             <% if (u.is_admin) { %><span class="pill Resolved">admin</span><% } %>

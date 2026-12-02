@@ -172,14 +172,16 @@ router.get('/users', (req, res) => {
 router.post('/users', (req, res) => {
   const { user_id = '', email = '', name = '', password = '', role = 'customer', company_id = '', is_admin } = req.body;
   try {
-    if (!email.trim() || !name.trim() || !password) throw new Error('Email, name and password are required.');
+    const emailClean = email.trim().toLowerCase();
+    if (emailClean && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailClean)) throw new Error('Enter a valid email address (or leave it blank).');
+    if (!name.trim() || !password) throw new Error('Name and password are required.');
     const uid = user_id.trim() || defaultUserId(role);
     db.prepare(`INSERT INTO users (user_id,email,password_hash,name,role,is_admin,company_id) VALUES (?,?,?,?,?,?,?)`)
-      .run(uid, email.trim().toLowerCase(), hashPassword(password), name.trim(),
+      .run(uid, emailClean || null, hashPassword(password), name.trim(),
         role === 'staff' ? 'staff' : 'customer', role === 'staff' && is_admin ? 1 : 0,
         role === 'customer' ? +company_id || null : null);
-    audit(res.locals.user.id, 'user.create', email);
-    flash(req, 'success', `User ${email} created (User ID: ${uid}).`);
+    audit(res.locals.user.id, 'user.create', emailClean || uid);
+    flash(req, 'success', `User created (User ID: ${uid}${emailClean ? ', email: ' + emailClean : ''}).`);
   } catch (e) {
     flash(req, 'error', /UNIQUE/.test(e.message) ? 'Email or User ID already exists.' : e.message);
   }
@@ -190,11 +192,13 @@ router.post('/users/:id/update', (req, res) => {
   if (!u) return res.redirect('/admin/users');
   const { name = u.name, email = u.email, password, company_id = u.company_id, is_admin, active } = req.body;
   try {
+    const emailClean = String(email || '').trim().toLowerCase();
+    if (emailClean && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailClean)) throw new Error('Enter a valid email address (or leave it blank).');
     db.prepare(`UPDATE users SET name=?, email=?, company_id=?, is_admin=?, active=?, password_hash=COALESCE(?,password_hash)`)
-      .run(name.trim(), email.trim().toLowerCase(), u.role === 'customer' ? (+company_id || null) : null,
+      .run(name.trim(), emailClean || null, u.role === 'customer' ? (+company_id || null) : null,
         u.role === 'staff' && is_admin ? 1 : 0, active ? 1 : 0,
         password ? hashPassword(password) : null, u.id);
-    audit(res.locals.user.id, 'user.update', u.email);
+    audit(res.locals.user.id, 'user.update', u.user_id);
     flash(req, 'success', 'User updated.');
   } catch (e) { flash(req, 'error', e.message); }
   res.redirect('/admin/users');
@@ -215,7 +219,8 @@ const CSV_TEMPLATE = [
   ['user_id', 'email', 'name', 'password', 'role', 'company', 'is_admin', 'active'],
   ['CUST-1042', 'jane@acme.com', 'Jane Doe', 'ChangeMe123', 'customer', 'Acme Manufacturing', '0', '1'],
   ['', 'bob@acme.com', 'Bob Lee', 'ChangeMe123', 'customer', 'Acme Manufacturing', '0', '1'],
-  ['ENG-2001', 'sam@yoursite.com', 'Sam Engineer', 'ChangeMe123', 'staff', '', '0', '1']
+  ['ENG-2001', 'sam@yoursite.com', 'Sam Engineer', 'ChangeMe123', 'staff', '', '0', '1'],
+  ['ENG-2002', '', 'Field Tech (no email)', 'ChangeMe123', 'staff', '', '0', '1']
 ];
 
 router.get('/users/import/template', (req, res) => {
@@ -229,8 +234,9 @@ function validateImportRows(rows) {
   const header = rows[0].map(h => h.trim().toLowerCase());
   const idx = name => header.indexOf(name);
   if (idx('email') < 0 || idx('name') < 0 || idx('password') < 0 || idx('role') < 0)
-    return { header, items: [], error: 'CSV must contain at least: email, name, password, role (see template).' };
+    return { header, items: [], error: 'CSV must contain at least: name, password, role, and either email or user_id (see template).' };
   const seenEmails = new Set();
+  const seenUserIds = new Set();
   const items = rows.slice(1).map((r, i) => {
     const get = k => (r[idx(k)] || '').trim();
     const email = get('email').toLowerCase();
@@ -240,7 +246,8 @@ function validateImportRows(rows) {
     const company = get('company');
     const userId = get('user_id');
     const errors = [];
-    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push('invalid email');
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push('invalid email');
+    if (!email && !userId) errors.push('email or user_id required');
     if (!name) errors.push('name required');
     if (!password) errors.push('password required');
     if (!['customer', 'staff'].includes(role)) errors.push('role must be customer or staff');
@@ -252,7 +259,9 @@ function validateImportRows(rows) {
     if (email && db.prepare(`SELECT 1 FROM users WHERE lower(email)=?`).get(email)) errors.push('email already exists');
     if (userId && db.prepare(`SELECT 1 FROM users WHERE user_id=?`).get(userId)) errors.push('user_id already exists');
     if (email && seenEmails.has(email)) errors.push('duplicate email in file');
-    if (userId) seenEmails.add(email);
+    if (userId && seenUserIds.has(userId)) errors.push('duplicate user_id in file');
+    if (email) seenEmails.add(email);
+    if (userId) seenUserIds.add(userId);
     return { line: i + 2, user_id: userId, email, name, password, role, company,
       is_admin: ['1', 'true', 'yes'].includes(get('is_admin').toLowerCase()),
       active: !['0', 'false', 'no'].includes((get('active') || '1').toLowerCase()),
@@ -291,7 +300,7 @@ router.post('/users/import/confirm', (req, res) => {
   for (const it of cached.items) {
     if (it.errors.length) { skipped.push(`Line ${it.line}: ${it.email || '(no email)'} — ${it.errors.join('; ')}`); continue; }
     try {
-      ins.run(it.user_id || defaultUserId(it.role), it.email, hashPassword(it.password), it.name,
+      ins.run(it.user_id || defaultUserId(it.role), it.email || null, hashPassword(it.password), it.name,
         it.role, it.role === 'staff' && it.is_admin ? 1 : 0, it.companyId, it.active ? 1 : 0);
       created++;
     } catch (e) { skipped.push(`Line ${it.line}: ${e.message}`); }

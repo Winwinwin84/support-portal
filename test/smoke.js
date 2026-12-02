@@ -263,6 +263,23 @@ async function main() {
   const auditPage = await text(await req('/admin/audit', { jar: admin }));
   check('audit log records actions', auditPage.includes('user.csv_import') || auditPage.includes('company'));
 
+  console.log('\n— Email-optional users —');
+  const uidNoEmail = 'NC' + S.replace('.', '').toUpperCase();
+  r = await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: uidNoEmail, email: '', name: 'No Email Tech', password: 'secret123', role: 'staff' } });
+  const usersPage = await text(await req('/admin/users', { jar: admin }));
+  check('staff user created without email', usersPage.includes(uidNoEmail), `uid ${uidNoEmail} not listed`);
+  const uidNoEmail2 = 'NC2' + S.replace('.', '').toUpperCase();
+  await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: uidNoEmail2, email: '', name: 'No Email Tech 2', password: 'secret123', role: 'staff' } });
+  const usersPage2 = await text(await req('/admin/users', { jar: admin }));
+  check('multiple users without email allowed (NULL unique)', usersPage2.includes(uidNoEmail2));
+  const noEmailJar = newJar();
+  await login(noEmailJar, 'staff', uidNoEmail, 'secret123');
+  r = await req('/staff', { jar: noEmailJar });
+  check('login by User ID works for email-less user', r.status === 200, `got ${r.status}`);
+  r = await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: 'BAD' + S.replace('.', ''), email: 'not-an-email', name: 'Bad Email', password: 'secret123', role: 'staff' } });
+  const usersPage3 = await text(await req('/admin/users', { jar: admin }));
+  check('invalid email rejected', usersPage3.includes('valid email'), 'expected validation flash');
+
   console.log('\n— Robustness —');
   r = await req('/no-such-page', { jar: admin });
   check('unknown route 404s', r.status === 404, `got ${r.status}`);

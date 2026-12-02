@@ -26,7 +26,7 @@
 
       <% const forms = {
         customer: ['Customer Portal Login', 'Sign in with your User ID or email.'],
-        staff: ['Engineering Team Login', 'Sign in with your staff email.'],
+        staff: ['Engineering Team Login', 'Sign in with your User ID or email.'],
         admin: ['Admin Console Login', 'Admin credentials or a team account with admin rights.']
       }; %>
       <% for (const key of ['customer','staff','admin']) { %>
@@ -34,7 +34,7 @@
         <input type="hidden" name="entry" value="<%= key %>">
         <h2><%= forms[key][0] %></h2>
         <p class="muted" style="font-size:.85rem"><%= forms[key][1] %></p>
-        <label><%= key === 'customer' ? 'User ID or Email' : 'Email' %></label>
+        <label>User ID or Email</label>
         <input type="text" name="identifier" autocomplete="username" required autofocus>
         <label>Password</label>
         <input type="password" name="password" autocomplete="current-password" required>

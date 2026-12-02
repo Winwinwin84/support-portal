@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS companies (
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL UNIQUE,               -- independent login ID (e.g. CUST-1042)
-  email TEXT NOT NULL UNIQUE,
+  email TEXT UNIQUE,                         -- optional: staff may log in with User ID only
   password_hash TEXT NOT NULL,
   name TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('customer','staff')),

@@ -8,6 +8,35 @@ db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
 
+// ---- Migration: make users.email optional (older schema had NOT NULL) ----
+const emailCol = db.prepare(`SELECT "notnull" AS nn FROM pragma_table_info('users') WHERE name='email'`).get();
+if (emailCol && emailCol.nn === 1) {
+  db.pragma('foreign_keys = OFF'); // must be set outside a transaction
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE users_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL UNIQUE,
+        email TEXT UNIQUE,
+        password_hash TEXT NOT NULL,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('customer','staff')),
+        is_admin INTEGER NOT NULL DEFAULT 0,
+        company_id INTEGER REFERENCES companies(id),
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO users_new SELECT * FROM users;
+      DROP TABLE users;
+      ALTER TABLE users_new RENAME TO users;
+    `);
+    const bad = db.prepare(`SELECT * FROM pragma_foreign_key_check()`).all();
+    if (bad.length) throw new Error(`foreign_key_check failed: ${JSON.stringify(bad)}`);
+  })();
+  db.pragma('foreign_keys = ON');
+  console.log('[migrate] users.email is now optional');
+}
+
 // Export before requiring helpers (helpers requires db — avoids circular import)
 module.exports = db;
 
