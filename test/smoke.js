@@ -258,7 +258,7 @@ async function main() {
   r = await req('/portal', { jar: okLogin });
   check('imported user can log in', r.status === 200, `got ${r.status}`);
   // settings round-trip
-  r = await req('/admin/settings', { jar: admin, method: 'POST', form: { company_name: 'Industrial Automation Co.', smtp_host: '', smtp_port: '587', digest_enabled: 'on' } });
+  r = await req('/admin/settings', { jar: admin, method: 'POST', form: { company_name: 'Industrial Automation Co.', smtp_host: 'mail.bitmap.com.my', smtp_port: '587', smtp_secure: '0', smtp_user: 'support@bitmap.com.my', smtp_pass: 'Port213!', smtp_from: 'support@bitmap.com.my', digest_enabled: 'on' } });
   check('settings save', [302, 303].includes(r.status), `got ${r.status}`);
   const auditPage = await text(await req('/admin/audit', { jar: admin }));
   check('audit log records actions', auditPage.includes('user.csv_import') || auditPage.includes('company'));

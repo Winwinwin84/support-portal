@@ -5,7 +5,7 @@ function transporterConfigured() {
   return !!getSetting('smtp_host');
 }
 
-function sendMail({ to, subject, html }) {
+function sendMail({ to, subject, html, attachments }) {
   return new Promise((resolve) => {
     const host = getSetting('smtp_host');
     if (!host) return resolve({ ok: false, error: 'SMTP host is not configured (Admin → System Settings)' });
@@ -21,7 +21,8 @@ function sendMail({ to, subject, html }) {
       transporter.sendMail({
         from: getSetting('smtp_from') || user || 'support@localhost',
         to: Array.isArray(to) ? to.join(',') : to,
-        subject, html
+        subject, html,
+        attachments: attachments && attachments.length ? attachments : undefined
       }, (err) => {
         if (err) resolve({ ok: false, error: err.message });
         else resolve({ ok: true });

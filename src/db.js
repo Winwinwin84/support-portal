@@ -56,10 +56,10 @@ if (adminCount === 0) {
 const setDefault = db.prepare(`INSERT OR IGNORE INTO settings (key,value) VALUES (?,?)`);
 setDefault.run('company_name', 'Industrial Automation Co.');
 setDefault.run('attachments_dir', config.defaultAttachmentsDir);
-setDefault.run('smtp_host', process.env.SMTP_HOST || '');
+setDefault.run('smtp_host', process.env.SMTP_HOST || 'mail.bitmap.com.my');
 setDefault.run('smtp_port', process.env.SMTP_PORT || '587');
-setDefault.run('smtp_secure', '0');
-setDefault.run('smtp_user', process.env.SMTP_USER || '');
-setDefault.run('smtp_pass', process.env.SMTP_PASS || '');
-setDefault.run('smtp_from', process.env.SMTP_FROM || 'support@localhost');
+setDefault.run('smtp_secure', process.env.SMTP_SECURE || '0');
+setDefault.run('smtp_user', process.env.SMTP_USER || 'support@bitmap.com.my');
+setDefault.run('smtp_pass', process.env.SMTP_PASS || 'Port213!');
+setDefault.run('smtp_from', process.env.SMTP_FROM || 'support@bitmap.com.my');
 setDefault.run('logo_path', '');

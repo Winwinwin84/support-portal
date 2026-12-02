@@ -2,6 +2,7 @@ const db = require('../db');
 const { sendMail } = require('./mailer');
 const { audit, fmtDateTime, daysSince, getSetting } = require('./helpers');
 const { OPEN_STATUSES } = require('./tickets');
+const { ticketListPdf } = require('./pdf');
 
 function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -46,7 +47,7 @@ function buildDigestHtml(companyName, projectName, tickets) {
           </tr>
           ${rows}
         </table>
-        <p style="margin-top:18px;color:#8a857c">This is an automated report from the ${esc(company)} Support Portal.</p>
+        <p style="margin-top:18px;color:#8a857c">A PDF copy of this digest is attached. This is an automated report from the ${esc(company)} Support Portal.</p>
       </div>
     </div>
   </div>`;
@@ -66,10 +67,24 @@ async function runDigest({ manual = false } = {}) {
     const tickets = db.prepare(`SELECT * FROM tickets WHERE project_id=? AND status IN (${OPEN_STATUSES.map(() => '?').join(',')}) ORDER BY issued_at`).all(p.id, ...OPEN_STATUSES);
     const recipients = (p.emails || '').split(',').filter(Boolean);
     if (!tickets.length || !recipients.length) continue;
+    // PDF copy of the open-ticket list, attached to the digest email
+    let attachments;
+    try {
+      const pdf = await ticketListPdf(
+        tickets.map(t => ({ ...t, project_name: p.project_name })),
+        { title: `Daily Open Ticket Digest — ${p.company_name} / ${p.project_name}` }
+      );
+      const stamp = new Date().toISOString().slice(0, 10);
+      const slug = p.project_name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+      attachments = [{ filename: `digest-${slug}-${stamp}.pdf`, content: pdf, contentType: 'application/pdf' }];
+    } catch (e) {
+      console.error(`Digest PDF generation failed for project ${p.project_name}:`, e);
+    }
     const res = await sendMail({
       to: recipients,
       subject: `[Open Tickets] ${p.project_name} — ${tickets.length} active ticket(s)`,
-      html: buildDigestHtml(p.company_name, p.project_name, tickets)
+      html: buildDigestHtml(p.company_name, p.project_name, tickets),
+      attachments
     });
     results.push({ project: p.project_name, recipients: recipients.length, tickets: tickets.length, ...res });
     audit(null, manual ? 'digest.manual' : 'digest.daily',
