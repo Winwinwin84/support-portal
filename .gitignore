@@ -6,3 +6,7 @@ attachments/
 
 # curl cookie jars from local testing
 *.jar
+
+# LibreOffice/Word lock files
+.~lock.*#
+~$*
