@@ -33,6 +33,7 @@ module.exports = {
   uploadMaxBytes: 25 * 1024 * 1024, // 25 MB per file
   maxFilesPerUpload: 10,
   digestCron: process.env.DIGEST_CRON || '0 1 * * *', // 01:00 server time daily
+  timeZone: process.env.TZ || 'Asia/Kuala_Lumpur',     // display timezone for dates/times (DB stores UTC)
   defaultAdmin: {
     email: process.env.ADMIN_EMAIL || 'admin@local',
     password: process.env.ADMIN_PASSWORD || 'admin123',

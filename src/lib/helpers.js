@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const db = require('../db');
+const config = require('../config');
 
 // ---------- Passwords (scrypt, no native deps) ----------
 function hashPassword(pw) {
@@ -90,7 +91,12 @@ function fmtDateTime(s) {
   if (!s) return '';
   const d = toDate(s);
   if (!d) return String(s);
-  return d.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  return d.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: config.timeZone });
+}
+function fmtDate(s) {
+  const d = toDate(s || new Date());
+  if (!d) return String(s);
+  return d.toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: config.timeZone });
 }
 function fmtIsoDate(s) {
   const d = toDate(s);
@@ -110,5 +116,5 @@ function isImage(mime) { return /^image\//.test(mime || ''); }
 
 module.exports = {
   hashPassword, verifyPassword, getSetting, setSetting, attachmentsDir,
-  nextTicketNo, audit, parseCSV, toCSV, csvCell, fmtDateTime, fmtIsoDate, fmtBytes, daysSince, isImage
+  nextTicketNo, audit, parseCSV, toCSV, csvCell, fmtDateTime, fmtDate, fmtIsoDate, fmtBytes, daysSince, isImage
 };

@@ -1,7 +1,7 @@
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const db = require('../db');
-const { getSetting, fmtDateTime, fmtIsoDate, fmtBytes, daysSince } = require('./helpers');
+const { getSetting, fmtDateTime, fmtDate, fmtIsoDate, fmtBytes, daysSince } = require('./helpers');
 const { getTicket } = require('./tickets');
 
 const INK = '#2d2d2a';
@@ -124,7 +124,7 @@ async function ticketReportPdf(ticketId, { internal = false } = {}) {
     for (let i = 0; i < r.count; i++) {
       doc.switchToPage(i);
       doc.font('Helvetica').fontSize(8).fillColor(MUTED)
-        .text(`${company} · ${t.ticket_no} · Generated ${new Date().toISOString().slice(0, 10)} · Page ${i + 1} of ${r.count}`,
+        .text(`${company} · ${t.ticket_no} · Generated ${fmtDate(new Date())} · Page ${i + 1} of ${r.count}`,
           50, 775, { align: 'center', width: 500, lineBreak: false });
     }
   };
@@ -136,7 +136,7 @@ async function ticketListPdf(tickets, { title }) {
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
   await header(doc, 'TICKET LIST EXPORT');
   doc.font('Helvetica-Bold').fontSize(14).fillColor(INK).text(title, 50, doc.y);
-  doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(`${tickets.length} ticket(s) · Generated ${new Date().toLocaleString('en-GB')}`);
+  doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(`${tickets.length} ticket(s) · Generated ${fmtDateTime(new Date())}`);
   doc.moveDown(0.8);
 
   const cols = [

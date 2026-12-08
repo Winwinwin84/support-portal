@@ -1,6 +1,6 @@
 const db = require('../db');
 const { sendMail } = require('./mailer');
-const { audit, fmtDateTime, daysSince, getSetting } = require('./helpers');
+const { audit, fmtDateTime, fmtDate, daysSince, getSetting } = require('./helpers');
 const { OPEN_STATUSES } = require('./tickets');
 const { ticketListPdf } = require('./pdf');
 
@@ -35,7 +35,7 @@ function buildDigestHtml(company, companyName, projectName, tickets, summaries) 
     <div style="max-width:860px;margin:0 auto;background:#fff;border:1px solid #e5e0d8;border-radius:10px;overflow:hidden">
       <div style="background:#5f7a61;color:#faf9f6;padding:20px 24px">
         <h2 style="margin:0;font-family:Georgia,serif">${esc(company)} — Daily Open Ticket Digest</h2>
-        <p style="margin:6px 0 0;opacity:.85">${esc(companyName)} · Project: ${esc(projectName)} · ${new Date().toDateString()}</p>
+        <p style="margin:6px 0 0;opacity:.85">${esc(companyName)} · Project: ${esc(projectName)} · ${esc(fmtDate(new Date()))}</p>
       </div>
       <div style="padding:20px 24px;color:#2d2d2a;font-family:Arial,sans-serif;font-size:14px">
         <p>The following <strong>${tickets.length}</strong> ticket(s) are currently active
@@ -64,7 +64,7 @@ function buildDigestText(company, companyName, projectName, tickets, summaries) 
     `  ${t.ticket_no} | ${t.status} | ${daysSince(t.issued_at)}d open | ${t.title}\n` +
     `    Latest: ${summaries[i].replace(/\s+/g, ' ').slice(0, 160)}`);
   return `${company} — Daily Open Ticket Digest\n` +
-    `${companyName} · Project: ${projectName} · ${new Date().toDateString()}\n\n` +
+    `${companyName} · Project: ${projectName} · ${fmtDate(new Date())}\n\n` +
     `${tickets.length} ticket(s) currently active:\n\n${lines.join('\n')}\n\n` +
     `A PDF copy of this digest is attached.\n` +
     `Automated report from the ${company} Support Portal.`;
@@ -102,7 +102,7 @@ async function runDigest({ manual = false } = {}) {
         tickets.map(t => ({ ...t, project_name: p.project_name })),
         { title: `Daily Open Ticket Digest — ${p.company_name} / ${p.project_name}` }
       );
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = new Intl.DateTimeFormat('en-CA', { timeZone: require('../config').timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
       const slug = p.project_name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
       attachments = [{ filename: `digest-${slug}-${stamp}.pdf`, content: pdf, contentType: 'application/pdf' }];
     } catch (e) {
