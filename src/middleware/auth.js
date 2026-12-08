@@ -1,24 +1,30 @@
 const db = require('../db');
 
-function loadUser(req, res, next) {
-  res.locals.user = null;
-  res.locals.flash = null;
-  if (req.session && req.session.uid) {
-    const u = db.prepare(`
-      SELECT u.*, c.name AS company_name FROM users u
-      LEFT JOIN companies c ON c.id = u.company_id WHERE u.id = ? AND u.active = 1`).get(req.session.uid);
-    if (u) {
-      res.locals.user = u;
-      res.locals.companyName = u.company_name || '';
-    } else {
-      req.session.destroy(() => {});
+async function loadUser(req, res, next) {
+  try {
+    res.locals.user = null;
+    res.locals.flash = null;
+    if (req.session && req.session.uid) {
+      const u = await db.get(
+        `SELECT u.*, c.name AS company_name FROM users u
+         LEFT JOIN companies c ON c.id = u.company_id WHERE u.id = $1 AND u.active = 1`,
+        [req.session.uid]
+      );
+      if (u) {
+        res.locals.user = u;
+        res.locals.companyName = u.company_name || '';
+      } else {
+        req.session.destroy(() => {});
+      }
     }
+    if (req.session && req.session.flash) {
+      res.locals.flash = req.session.flash;
+      delete req.session.flash;
+    }
+    next();
+  } catch (err) {
+    next(err);
   }
-  if (req.session && req.session.flash) {
-    res.locals.flash = req.session.flash;
-    delete req.session.flash;
-  }
-  next();
 }
 
 function flash(req, type, msg) {
@@ -46,4 +52,8 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-module.exports = { loadUser, requireLogin, requireCustomer, requireStaff, requireAdmin, flash };
+function asyncHandler(fn) {
+  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+}
+
+module.exports = { loadUser, requireLogin, requireCustomer, requireStaff, requireAdmin, flash, asyncHandler };

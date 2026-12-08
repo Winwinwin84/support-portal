@@ -1,7 +1,7 @@
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const db = require('../db');
-const { getSetting, fmtDateTime, fmtBytes, daysSince } = require('./helpers');
+const { getSetting, fmtDateTime, fmtIsoDate, fmtBytes, daysSince } = require('./helpers');
 const { getTicket } = require('./tickets');
 
 const INK = '#2d2d2a';
@@ -20,9 +20,9 @@ function buffer(doc) {
   });
 }
 
-function header(doc, subtitle) {
-  const company = getSetting('company_name');
-  const logo = getSetting('logo_path');
+async function header(doc, subtitle) {
+  const company = await getSetting('company_name');
+  const logo = await getSetting('logo_path');
   let x = 50;
   if (logo && fs.existsSync(logo)) {
     try { doc.image(logo, 50, 42, { fit: [140, 46] }); x = 205; } catch { /* bad logo, skip */ }
@@ -31,6 +31,7 @@ function header(doc, subtitle) {
   doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(subtitle, x, 66);
   doc.moveTo(50, 88).lineTo(545, 88).lineWidth(1).strokeColor(LINE).stroke();
   doc.y = 100;
+  return company;
 }
 
 function sectionTitle(doc, text) {
@@ -51,10 +52,10 @@ function metaRow(doc, label, value, color) {
 }
 
 async function ticketReportPdf(ticketId, { internal = false } = {}) {
-  const t = getTicket(ticketId);
+  const t = await getTicket(ticketId);
   if (!t) throw new Error('Ticket not found');
   const doc = new PDFDocument({ size: 'A4', margin: 50, autoFirstPage: true });
-  header(doc, 'ENGINEERING SERVICE REPORT');
+  const company = await header(doc, 'ENGINEERING SERVICE REPORT');
 
   doc.font('Helvetica-Bold').fontSize(15).fillColor(INK).text(`Service Report — ${t.ticket_no}`, 50, doc.y);
   doc.moveDown(0.6);
@@ -72,10 +73,12 @@ async function ticketReportPdf(ticketId, { internal = false } = {}) {
   sectionTitle(doc, 'Problem Statement');
   doc.fillColor(INK).text(t.description || '—', 50, doc.y, { align: 'left' });
 
-  const fields = db.prepare(`
-    SELECT f.label, v.value FROM project_fields f
-    LEFT JOIN ticket_field_values v ON v.field_id = f.id AND v.ticket_id = ?
-    WHERE f.project_id = ? ORDER BY f.sort_order, f.id`).all(t.id, t.project_id);
+  const fields = await db.all(
+    `SELECT f.label, v.value FROM project_fields f
+     LEFT JOIN ticket_field_values v ON v.field_id = f.id AND v.ticket_id = $1
+     WHERE f.project_id = $2 ORDER BY f.sort_order, f.id`,
+    [t.id, t.project_id]
+  );
   const withValues = fields.filter(f => f.value);
   if (withValues.length) {
     sectionTitle(doc, 'Project-Specific Information');
@@ -83,10 +86,12 @@ async function ticketReportPdf(ticketId, { internal = false } = {}) {
   }
 
   sectionTitle(doc, 'Audit Trail / Work Done Log');
-  const logs = db.prepare(`
-    SELECT w.*, u.name AS author FROM work_logs w LEFT JOIN users u ON u.id = w.author_id
-    WHERE w.ticket_id = ? ${internal ? '' : `AND w.visibility = 'customer'`}
-    ORDER BY w.created_at, w.id`).all(t.id);
+  const logs = await db.all(
+    `SELECT w.*, u.name AS author FROM work_logs w LEFT JOIN users u ON u.id = w.author_id
+     WHERE w.ticket_id = $1 ${internal ? '' : `AND w.visibility = 'customer'`}
+     ORDER BY w.created_at, w.id`,
+    [t.id]
+  );
   if (!logs.length) doc.fillColor(MUTED).text('No work has been logged yet.');
   for (const w of logs) {
     if (doc.y > 720) doc.addPage();
@@ -103,7 +108,11 @@ async function ticketReportPdf(ticketId, { internal = false } = {}) {
     doc.moveDown(0.4);
   }
 
-  const atts = db.prepare(`SELECT a.*, u.name AS uploader FROM attachments a LEFT JOIN users u ON u.id=a.uploaded_by WHERE a.ticket_id=? ORDER BY a.created_at`).all(t.id);
+  const atts = await db.all(
+    `SELECT a.*, u.name AS uploader FROM attachments a LEFT JOIN users u ON u.id = a.uploaded_by
+     WHERE a.ticket_id = $1 ORDER BY a.created_at`,
+    [t.id]
+  );
   if (atts.length) {
     sectionTitle(doc, 'Attachments');
     for (const a of atts)
@@ -115,7 +124,7 @@ async function ticketReportPdf(ticketId, { internal = false } = {}) {
     for (let i = 0; i < r.count; i++) {
       doc.switchToPage(i);
       doc.font('Helvetica').fontSize(8).fillColor(MUTED)
-        .text(`${getSetting('company_name')} · ${t.ticket_no} · Generated ${new Date().toISOString().slice(0, 10)} · Page ${i + 1} of ${r.count}`,
+        .text(`${company} · ${t.ticket_no} · Generated ${new Date().toISOString().slice(0, 10)} · Page ${i + 1} of ${r.count}`,
           50, 775, { align: 'center', width: 500, lineBreak: false });
     }
   };
@@ -125,7 +134,7 @@ async function ticketReportPdf(ticketId, { internal = false } = {}) {
 
 async function ticketListPdf(tickets, { title }) {
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
-  header(doc, 'TICKET LIST EXPORT');
+  await header(doc, 'TICKET LIST EXPORT');
   doc.font('Helvetica-Bold').fontSize(14).fillColor(INK).text(title, 50, doc.y);
   doc.font('Helvetica').fontSize(9).fillColor(MUTED).text(`${tickets.length} ticket(s) · Generated ${new Date().toLocaleString('en-GB')}`);
   doc.moveDown(0.8);
@@ -149,7 +158,7 @@ async function ticketListPdf(tickets, { title }) {
   };
   drawRow(cols.map(c => c.label), true, SAGE);
   for (const t of tickets) {
-    drawRow([t.ticket_no, t.project_name, t.title, t.status, (t.issued_at || '').slice(0, 10), (t.updated_at || '').slice(0, 10)], false, LINE);
+    drawRow([t.ticket_no, t.project_name, t.title, t.status, fmtIsoDate(t.issued_at), fmtIsoDate(t.updated_at)], false, LINE);
   }
   return buffer(doc);
 }

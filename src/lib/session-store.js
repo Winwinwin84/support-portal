@@ -1,32 +1,50 @@
 const { Store } = require('express-session');
 
-// Minimal SQLite-backed session store (survives restarts, zero extra deps).
-class SqliteStore extends Store {
+// Minimal PostgreSQL-backed session store.
+class PgStore extends Store {
   constructor(db) {
     super();
-    this._get = db.prepare(`SELECT sess FROM sessions WHERE sid = ? AND (expire IS NULL OR expire > ?)`);
-    this._set = db.prepare(`INSERT OR REPLACE INTO sessions (sid,sess,expire) VALUES (?,?,?)`);
-    this._del = db.prepare(`DELETE FROM sessions WHERE sid = ?`);
+    this.db = db;
     setInterval(() => {
-      try { db.prepare(`DELETE FROM sessions WHERE expire IS NOT NULL AND expire <= ?`).run(Date.now()); } catch { /* shutdown */ }
+      this.db.run(`DELETE FROM sessions WHERE expire IS NOT NULL AND expire <= $1`, [Date.now()])
+        .catch(() => { /* shutdown */ });
     }, 15 * 60 * 1000).unref();
   }
-  get(sid, cb) {
+
+  async get(sid, cb) {
     try {
-      const r = this._get.get(sid, Date.now());
+      const r = await this.db.get(
+        `SELECT sess FROM sessions WHERE sid = $1 AND (expire IS NULL OR expire > $2)`,
+        [sid, Date.now()]
+      );
       cb(null, r ? JSON.parse(r.sess) : null);
-    } catch (e) { cb(e); }
+    } catch (e) {
+      cb(e);
+    }
   }
-  set(sid, sess, cb) {
+
+  async set(sid, sess, cb) {
     try {
       const exp = sess.cookie && sess.cookie.maxAge ? Date.now() + sess.cookie.maxAge : null;
-      this._set.run(sid, JSON.stringify(sess), exp);
+      await this.db.run(
+        `INSERT INTO sessions (sid, sess, expire) VALUES ($1, $2, $3)
+         ON CONFLICT (sid) DO UPDATE SET sess = EXCLUDED.sess, expire = EXCLUDED.expire`,
+        [sid, JSON.stringify(sess), exp]
+      );
       if (cb) cb();
-    } catch (e) { if (cb) cb(e); }
+    } catch (e) {
+      if (cb) cb(e);
+    }
   }
-  destroy(sid, cb) {
-    try { this._del.run(sid); if (cb) cb(); } catch (e) { if (cb) cb(e); }
+
+  async destroy(sid, cb) {
+    try {
+      await this.db.run(`DELETE FROM sessions WHERE sid = $1`, [sid]);
+      if (cb) cb();
+    } catch (e) {
+      if (cb) cb(e);
+    }
   }
 }
 
-module.exports = SqliteStore;
+module.exports = PgStore;

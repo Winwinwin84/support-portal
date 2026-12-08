@@ -143,11 +143,11 @@ async function main() {
 
   console.log('\n— Project user allocation —');
   const dbx = require('../src/db');
-  const gxProj = dbx.prepare(`SELECT id FROM projects WHERE name=?`).get('Packaging' + S).id;
-  const bobId = dbx.prepare(`SELECT id FROM users WHERE email=?`).get('bob' + S + '@globex.com').id;
+  const gxProj = (await dbx.get(`SELECT id FROM projects WHERE name = $1`, ['Packaging' + S])).id;
+  const bobId = (await dbx.get(`SELECT id FROM users WHERE email = $1`, ['bob' + S + '@globex.com'])).id;
   r = await req('/admin/users', { jar: admin, method: 'POST', form: { role: 'customer', email: 'carl' + S + '@globex.com', name: 'Carl Globex', password: 'secret123', company_id: globexId } });
   check('admin creates second Globex user', [302, 303].includes(r.status), `got ${r.status}`);
-  const carlId = dbx.prepare(`SELECT id FROM users WHERE email=?`).get('carl' + S + '@globex.com').id;
+  const carlId = (await dbx.get(`SELECT id FROM users WHERE email = $1`, ['carl' + S + '@globex.com'])).id;
   const carl = newJar();
   await login(carl, 'customer', 'carl' + S + '@globex.com', 'secret123');
 
@@ -197,7 +197,7 @@ async function main() {
   check('engineer adds custom field', [302, 303].includes(r.status), `got ${r.status}`);
   const engEdit2 = await text(await req(`/staff/projects/${gxProj}/edit`, { jar: eng }));
   check('added field appears on configure page', engEdit2.includes('Eng Added Field'));
-  const engField = dbx.prepare(`SELECT id FROM project_fields WHERE project_id=? AND label=?`).get(gxProj, 'Eng Added Field');
+  const engField = await dbx.get(`SELECT id FROM project_fields WHERE project_id = $1 AND label = $2`, [gxProj, 'Eng Added Field']);
   r = await req(`/staff/fields/${engField.id}/update`, { jar: eng, method: 'POST', form: { label: 'Eng Added Field 2', type: 'text' } });
   check('engineer updates custom field', [302, 303].includes(r.status), `got ${r.status}`);
   r = await req(`/staff/fields/${engField.id}/delete`, { jar: eng, method: 'POST' });
@@ -207,20 +207,20 @@ async function main() {
   // digest recipients
   r = await req(`/staff/projects/${gxProj}/emails`, { jar: eng, method: 'POST', form: { emails: 'engdigest@example.com' } });
   check('engineer adds digest recipient', [302, 303].includes(r.status), `got ${r.status}`);
-  const engEmail = dbx.prepare(`SELECT id FROM project_digest_emails WHERE project_id=? AND email=?`).get(gxProj, 'engdigest@example.com');
+  const engEmail = await dbx.get(`SELECT id FROM project_digest_emails WHERE project_id = $1 AND email = $2`, [gxProj, 'engdigest@example.com']);
   check('digest recipient stored', !!engEmail);
   r = await req(`/staff/emails/${engEmail.id}/delete`, { jar: eng, method: 'POST' });
   check('engineer removes digest recipient', [302, 303].includes(r.status), `got ${r.status}`);
-  check('digest recipient removed', !dbx.prepare(`SELECT id FROM project_digest_emails WHERE id=?`).get(engEmail.id));
+  check('digest recipient removed', !(await dbx.get(`SELECT id FROM project_digest_emails WHERE id = $1`, [engEmail.id])));
   // customer user allocation + internal team
-  const gxUser = dbx.prepare(`SELECT id FROM users WHERE role='customer' AND company_id=(SELECT company_id FROM projects WHERE id=?)`).get(gxProj);
+  const gxUser = await dbx.get(`SELECT id FROM users WHERE role = 'customer' AND company_id = (SELECT company_id FROM projects WHERE id = $1)`, [gxProj]);
   r = await req(`/staff/projects/${gxProj}/users`, { jar: eng, method: 'POST', form: { user_ids: String(gxUser.id) } });
   check('engineer allocates customer user', [302, 303].includes(r.status), `got ${r.status}`);
-  check('allocation stored', !!dbx.prepare(`SELECT * FROM project_users WHERE project_id=? AND user_id=?`).get(gxProj, gxUser.id));
-  const engSelf = dbx.prepare(`SELECT id FROM users WHERE user_id=?`).get('ENG' + S.replace('.', ''));
+  check('allocation stored', !!(await dbx.get(`SELECT * FROM project_users WHERE project_id = $1 AND user_id = $2`, [gxProj, gxUser.id])));
+  const engSelf = await dbx.get(`SELECT id FROM users WHERE user_id = $1`, ['ENG' + S.replace('.', '')]);
   r = await req(`/staff/projects/${gxProj}/team`, { jar: eng, method: 'POST', form: { user_ids: String(engSelf.id) } });
   check('engineer sets internal team', [302, 303].includes(r.status), `got ${r.status}`);
-  check('team member stored', !!dbx.prepare(`SELECT * FROM project_users WHERE project_id=? AND user_id=?`).get(gxProj, engSelf.id));
+  check('team member stored', !!(await dbx.get(`SELECT * FROM project_users WHERE project_id = $1 AND user_id = $2`, [gxProj, engSelf.id])));
   r = await req('/admin/projects', { jar: eng });
   check('engineer still blocked from admin area', r.status === 403, `got ${r.status}`);
 
@@ -375,34 +375,34 @@ async function main() {
   const dbu = require('../src/db');
   const ncUid = 'NOC' + S.replace('.', '').toUpperCase();
   await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: ncUid, email: '', name: 'No Company Guy', password: 'secret123', role: 'customer', company_id: '' } });
-  const ncRow = dbu.prepare(`SELECT role FROM users WHERE user_id=?`).get(ncUid);
+  const ncRow = await dbu.get(`SELECT role FROM users WHERE user_id = $1`, [ncUid]);
   check('create with no company forces internal role', ncRow && ncRow.role === 'staff', `got ${ncRow && ncRow.role}`);
   // clearing a customer user's company converts them to internal
   const cvUid = 'CVT' + S.replace('.', '').toUpperCase();
   await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: cvUid, email: '', name: 'Convert Me', password: 'secret123', role: 'customer', company_id: globexId } });
-  const cvId = dbu.prepare(`SELECT id FROM users WHERE user_id=?`).get(cvUid).id;
+  const cvId = (await dbu.get(`SELECT id FROM users WHERE user_id = $1`, [cvUid])).id;
   await req(`/admin/users/${cvId}/update`, { jar: admin, method: 'POST', form: { user_id: cvUid, name: 'Convert Me', email: '', active: '1', company_id: '' } });
-  const cvRow = dbu.prepare(`SELECT role FROM users WHERE id=?`).get(cvId);
+  const cvRow = await dbu.get(`SELECT role FROM users WHERE id = $1`, [cvId]);
   check('clearing customer company converts to internal', cvRow && cvRow.role === 'staff', `got ${cvRow && cvRow.role}`);
 
   console.log('\n— Company => customer role —');
   const wcUid = 'WCO' + S.replace('.', '').toUpperCase();
   await req('/admin/users', { jar: admin, method: 'POST', form: { user_id: wcUid, email: '', name: 'Staff With Company', password: 'secret123', role: 'staff', company_id: globexId } });
-  const wcRow = dbu.prepare(`SELECT role FROM users WHERE user_id=?`).get(wcUid);
+  const wcRow = await dbu.get(`SELECT role FROM users WHERE user_id = $1`, [wcUid]);
   check('create with company forces customer role', wcRow && wcRow.role === 'customer', `got ${wcRow && wcRow.role}`);
   // assigning a company to an internal user converts them to customer
   await req(`/admin/users/${cvId}/update`, { jar: admin, method: 'POST', form: { user_id: cvUid, name: 'Convert Me', email: '', active: '1', company_id: globexId } });
-  const cvRow2 = dbu.prepare(`SELECT role FROM users WHERE id=?`).get(cvId);
+  const cvRow2 = await dbu.get(`SELECT role FROM users WHERE id = $1`, [cvId]);
   check('assigning company converts internal to customer', cvRow2 && cvRow2.role === 'customer', `got ${cvRow2 && cvRow2.role}`);
 
   console.log('\n— Ticket deletion (admin only) —');
   r = await req(`/admin/tickets/${gxId}/delete`, { jar: eng, method: 'POST' });
   check('engineer cannot delete ticket', r.status === 403, `got ${r.status}`);
-  check('ticket still exists after engineer attempt', !!dbu.prepare(`SELECT id FROM tickets WHERE id=?`).get(gxId));
+  check('ticket still exists after engineer attempt', !!(await dbu.get(`SELECT id FROM tickets WHERE id = $1`, [gxId])));
   r = await req(`/admin/tickets/${gxId}/delete`, { jar: admin, method: 'POST' });
   check('admin deletes ticket', [302, 303].includes(r.status), `got ${r.status}`);
-  check('ticket gone', !dbu.prepare(`SELECT id FROM tickets WHERE id=?`).get(gxId));
-  check('ticket work logs cascade-deleted', !dbu.prepare(`SELECT id FROM work_logs WHERE ticket_id=?`).get(gxId));
+  check('ticket gone', !(await dbu.get(`SELECT id FROM tickets WHERE id = $1`, [gxId])));
+  check('ticket work logs cascade-deleted', !(await dbu.get(`SELECT id FROM work_logs WHERE ticket_id = $1`, [gxId])));
 
   console.log('\n— User management (edit/delete) —');
   const editUid = 'EDT' + S.replace('.', '').toUpperCase();
@@ -483,6 +483,7 @@ async function main() {
   check('path traversal blocked', r.status !== 200 || !(await r.text()).includes('root:'), `got ${r.status}`);
 
   console.log(`\n================ ${passed} passed, ${failed} failed ================`);
+  await require('../src/db').end();
   if (failures.length) { console.log('Failures:\n  ' + failures.join('\n  ')); process.exit(1); }
 }
 
