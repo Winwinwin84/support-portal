@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { Pool } = require('pg');
+const { Pool, Client } = require('pg');
 const config = require('./config');
 
 const pool = new Pool(config.db);
@@ -40,9 +40,45 @@ const db = {
   end: () => pool.end()
 };
 
+async function ensureDatabaseExists() {
+  let dbName = config.db.database;
+  let adminCfg;
+  if (config.db.connectionString) {
+    const u = new URL(config.db.connectionString);
+    dbName = decodeURIComponent(u.pathname.replace(/^\//, ''));
+    u.pathname = '/postgres';
+    adminCfg = { connectionString: u.toString(), ssl: config.db.ssl };
+  } else {
+    adminCfg = { ...config.db, database: 'postgres' };
+  }
+  if (!dbName) return;
+
+  const client = new Client(adminCfg);
+  await client.connect();
+  try {
+    const exists = await client.query(`SELECT 1 FROM pg_database WHERE datname = $1`, [dbName]);
+    if (!exists.rowCount) {
+      const safeName = dbName.replace(/"/g, '""');
+      await client.query(`CREATE DATABASE "${safeName}"`);
+      console.log(`[db] Created database "${dbName}"`);
+    }
+  } finally {
+    await client.end();
+  }
+}
+
 async function initDb() {
   const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-  await pool.query(schemaSql);
+  try {
+    await pool.query(schemaSql);
+  } catch (err) {
+    if (err && err.code === '3D000') {
+      await ensureDatabaseExists();
+      await pool.query(schemaSql);
+    } else {
+      throw err;
+    }
+  }
 
   const { hashPassword } = require('./lib/helpers');
 
