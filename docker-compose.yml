@@ -7,6 +7,7 @@ services:
       - "8630:3000"                       # expose on host port 8630 (behind reverse proxy or direct)
     environment:
       PORT: 3000
+      TZ: "${TZ:-Asia/Kuala_Lumpur}"
       SESSION_SECRET: "${SESSION_SECRET:-change-me-to-a-long-random-string}"
       # Database (External PostgreSQL)
       DB_HOST: "${DB_HOST:-192.168.100.4}"
