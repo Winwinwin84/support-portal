@@ -3,9 +3,9 @@ const express = require('express');
 const session = require('express-session');
 const config = require('./config');
 const db = require('./db');
-const SqliteStore = require('./lib/session-store');
+const PgStore = require('./lib/session-store');
 const { loadUser, requireLogin } = require('./middleware/auth');
-const { fmtDateTime, fmtBytes } = require('./lib/helpers');
+const { fmtDateTime, fmtBytes, getSetting } = require('./lib/helpers');
 const { STATUSES } = require('./lib/tickets');
 const { startCron } = require('./cron');
 
@@ -20,22 +20,26 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use('/static', express.static(config.publicDir));
 
 app.use(session({
-  store: new SqliteStore(db),
+  store: new PgStore(db),
   secret: config.sessionSecret,
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', maxAge: 8 * 3600 * 1000 }
 }));
 
-app.use((req, res, next) => {
-  res.locals.fmtDateTime = fmtDateTime;
-  res.locals.fmtBytes = fmtBytes;
-  res.locals.STATUSES = STATUSES;
-  res.locals.currentPath = req.path;
-  res.locals.currentQuery = Object.fromEntries(
-    Object.entries(req.query).filter(([, v]) => typeof v === 'string' && v !== ''));
-  res.locals.brandName = require('./lib/helpers').getSetting('company_name');
-  next();
+app.use(async (req, res, next) => {
+  try {
+    res.locals.fmtDateTime = fmtDateTime;
+    res.locals.fmtBytes = fmtBytes;
+    res.locals.STATUSES = STATUSES;
+    res.locals.currentPath = req.path;
+    res.locals.currentQuery = Object.fromEntries(
+      Object.entries(req.query).filter(([, v]) => typeof v === 'string' && v !== ''));
+    res.locals.brandName = await getSetting('company_name');
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 app.use(loadUser);
 
@@ -54,7 +58,14 @@ app.use((err, req, res, next) => {
   res.status(500).render('error', { message: 'Internal server error: ' + err.message });
 });
 
-app.listen(config.port, () => {
-  console.log(`Support Portal running on http://localhost:${config.port}`);
-  startCron();
-});
+db.initDb()
+  .then(() => {
+    app.listen(config.port, () => {
+      console.log(`Support Portal running on http://localhost:${config.port}`);
+      startCron();
+    });
+  })
+  .catch((err) => {
+    console.error('Failed to initialize PostgreSQL database:', err);
+    process.exit(1);
+  });

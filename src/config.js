@@ -2,15 +2,32 @@ const path = require('path');
 const fs = require('fs');
 
 const ROOT = path.join(__dirname, '..');
-const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 const ATTACH_DIR = process.env.ATTACHMENTS_DIR || path.join(ROOT, 'attachments');
-fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(ATTACH_DIR, { recursive: true });
+
+function parseSslMode(mode) {
+  const m = String(mode || 'prefer').toLowerCase();
+  if (m === 'require') return { rejectUnauthorized: false };
+  if (m === 'verify-ca' || m === 'verify-full') return true;
+  return false;
+}
 
 module.exports = {
   port: parseInt(process.env.PORT || '3000', 10),
   sessionSecret: process.env.SESSION_SECRET || 'change-me-in-production',
-  dbPath: process.env.DB_PATH || path.join(DATA_DIR, 'portal.db'),
+  db: process.env.DATABASE_URL
+    ? {
+        connectionString: process.env.DATABASE_URL,
+        ssl: parseSslMode(process.env.DB_SSLMODE)
+      }
+    : {
+        host: process.env.DB_HOST || '127.0.0.1',
+        port: parseInt(process.env.DB_PORT || '5432', 10),
+        database: process.env.DB_DATABASE || 'support_portal',
+        user: process.env.DB_USERNAME || 'postgres',
+        password: process.env.DB_PASSWORD || '',
+        ssl: parseSslMode(process.env.DB_SSLMODE)
+      },
   defaultAttachmentsDir: ATTACH_DIR,
   publicDir: path.join(__dirname, 'public'),
   uploadMaxBytes: 25 * 1024 * 1024, // 25 MB per file

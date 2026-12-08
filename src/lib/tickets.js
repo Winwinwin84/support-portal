@@ -19,139 +19,167 @@ function parseFilters(q, opts = {}) {
 // Projects a user may see. Staff: null (no restriction). Customer: projects of
 // their company that either have no allocations yet (open to the whole company)
 // or explicitly include this user.
-function visibleProjectIds(user) {
+async function visibleProjectIds(user) {
   if (!user || user.role !== 'customer') return null;
-  return db.prepare(`
-    SELECT p.id FROM projects p
-    WHERE p.company_id = ?
-      AND ( NOT EXISTS (SELECT 1 FROM project_users pu WHERE pu.project_id = p.id)
-            OR EXISTS (SELECT 1 FROM project_users pu WHERE pu.project_id = p.id AND pu.user_id = ?) )
-    ORDER BY p.name`).all(user.company_id, user.id).map(p => p.id);
+  const rows = await db.all(
+    `SELECT p.id FROM projects p
+     WHERE p.company_id = $1
+       AND ( NOT EXISTS (SELECT 1 FROM project_users pu WHERE pu.project_id = p.id)
+             OR EXISTS (SELECT 1 FROM project_users pu WHERE pu.project_id = p.id AND pu.user_id = $2) )
+     ORDER BY p.name`,
+    [user.company_id, user.id]
+  );
+  return rows.map(p => p.id);
+}
+
+function buildFilterClause(f = {}, omitField = null) {
+  const where = [];
+  const params = [];
+  const push = (val) => { params.push(val); return `$${params.length}`; };
+
+  if (f.companyId && omitField !== 'company') where.push(`t.company_id = ${push(f.companyId)}`);
+  if (f.projectId && omitField !== 'project') where.push(`t.project_id = ${push(f.projectId)}`);
+  if (f.projectIds) {
+    if (!f.projectIds.length) where.push('1 = 0');
+    else {
+      const ph = f.projectIds.map(id => push(id));
+      where.push(`t.project_id IN (${ph.join(',')})`);
+    }
+  }
+  if (f.status && omitField !== 'status') where.push(`t.status = ${push(f.status)}`);
+  if (f.engineerId) where.push(`t.assignee_id = ${push(f.engineerId)}`);
+  if (f.from) where.push(`t.issued_at::date >= ${push(f.from)}::date`);
+  if (f.to) where.push(`t.issued_at::date <= ${push(f.to)}::date`);
+  if (f.q) {
+    const p = push(`%${f.q}%`);
+    where.push(`(t.title ILIKE ${p} OR t.ticket_no ILIKE ${p} OR t.description ILIKE ${p})`);
+  }
+  return {
+    W: where.length ? 'WHERE ' + where.join(' AND ') : '',
+    params
+  };
 }
 
 // Clickable-facet counts: counts per status | company | project. Honors every
 // filter except the facet's own selection, so each chip row shows what the
 // count would be if you clicked it.
-function facetCounts(f = {}, field) {
-  const where = [], params = {};
-  if (f.companyId && field !== 'company') { where.push('t.company_id = @cid'); params.cid = f.companyId; }
-  if (f.projectId && field !== 'project') { where.push('t.project_id = @pid'); params.pid = f.projectId; }
-  if (f.projectIds) {
-    if (!f.projectIds.length) where.push('1 = 0');
-    else {
-      const names = f.projectIds.map((_, i) => `@vp${i}`);
-      f.projectIds.forEach((id, i) => { params['vp' + i] = id; });
-      where.push(`t.project_id IN (${names.join(',')})`);
-    }
-  }
-  if (f.status && field !== 'status') { where.push('t.status = @status'); params.status = f.status; }
-  if (f.engineerId) { where.push('t.assignee_id = @eng'); params.eng = f.engineerId; }
-  if (f.from) { where.push('date(t.issued_at) >= @from'); params.from = f.from; }
-  if (f.to) { where.push('date(t.issued_at) <= @to'); params.to = f.to; }
-  if (f.q) { where.push('(t.title LIKE @q OR t.ticket_no LIKE @q OR t.description LIKE @q)'); params.q = `%${f.q}%`; }
-  const W = where.length ? 'WHERE ' + where.join(' AND ') : '';
+async function facetCounts(f = {}, field) {
+  const { W, params } = buildFilterClause(f, field);
   if (field === 'status') {
-    const rows = db.prepare(`SELECT t.status label, COUNT(*) c FROM tickets t ${W} GROUP BY t.status`).all(params);
+    const rows = await db.all(`SELECT t.status AS label, COUNT(*)::int AS c FROM tickets t ${W} GROUP BY t.status`, params);
     const map = Object.fromEntries(rows.map(r => [r.label, r.c]));
     return STATUSES.map(s => ({ value: s, label: s, count: map[s] || 0 }));
   }
-  if (field === 'company')
-    return db.prepare(`SELECT t.company_id value, c.name label, COUNT(*) AS count FROM tickets t
-      JOIN companies c ON c.id = t.company_id ${W}
-      GROUP BY t.company_id, c.name ORDER BY c.name`).all(params);
-  return db.prepare(`SELECT t.project_id value, p.name label, COUNT(*) AS count FROM tickets t
-    JOIN projects p ON p.id = t.project_id ${W}
-    GROUP BY t.project_id, p.name ORDER BY p.name`).all(params);
-}
-
-function queryTickets(f = {}) {
-  const where = [], params = {};
-  if (f.companyId) { where.push('t.company_id = @cid'); params.cid = f.companyId; }
-  if (f.projectId) { where.push('t.project_id = @pid'); params.pid = f.projectId; }
-  if (f.projectIds) {
-    if (!f.projectIds.length) where.push('1 = 0');
-    else {
-      const names = f.projectIds.map((_, i) => `@vp${i}`);
-      f.projectIds.forEach((id, i) => { params['vp' + i] = id; });
-      where.push(`t.project_id IN (${names.join(',')})`);
-    }
+  if (field === 'company') {
+    return db.all(
+      `SELECT t.company_id AS value, c.name AS label, COUNT(*)::int AS count FROM tickets t
+       JOIN companies c ON c.id = t.company_id ${W}
+       GROUP BY t.company_id, c.name ORDER BY c.name`,
+      params
+    );
   }
-  if (f.status) { where.push('t.status = @status'); params.status = f.status; }
-  if (f.engineerId) { where.push('t.assignee_id = @eng'); params.eng = f.engineerId; }
-  if (f.from) { where.push(`date(t.issued_at) >= @from`); params.from = f.from; }
-  if (f.to) { where.push(`date(t.issued_at) <= @to`); params.to = f.to; }
-  if (f.q) { where.push(`(t.title LIKE @q OR t.ticket_no LIKE @q OR t.description LIKE @q)`); params.q = `%${f.q}%`; }
-  return db.prepare(`
-    SELECT t.*, p.name AS project_name, c.name AS company_name, e.name AS engineer_name
-    FROM tickets t
-    JOIN projects p ON p.id = t.project_id
-    JOIN companies c ON c.id = t.company_id
-    LEFT JOIN users e ON e.id = t.assignee_id
-    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    ORDER BY t.issued_at DESC`).all(params);
+  return db.all(
+    `SELECT t.project_id AS value, p.name AS label, COUNT(*)::int AS count FROM tickets t
+     JOIN projects p ON p.id = t.project_id ${W}
+     GROUP BY t.project_id, p.name ORDER BY p.name`,
+    params
+  );
 }
 
-function getTicket(id) {
-  return db.prepare(`
-    SELECT t.*, p.name AS project_name, c.name AS company_name, e.name AS engineer_name, u.name AS creator_name
-    FROM tickets t
-    JOIN projects p ON p.id = t.project_id
-    JOIN companies c ON c.id = t.company_id
-    LEFT JOIN users e ON e.id = t.assignee_id
-    LEFT JOIN users u ON u.id = t.created_by
-    WHERE t.id = ?`).get(id);
+async function queryTickets(f = {}) {
+  const { W, params } = buildFilterClause(f);
+  return db.all(
+    `SELECT t.*, p.name AS project_name, c.name AS company_name, e.name AS engineer_name
+     FROM tickets t
+     JOIN projects p ON p.id = t.project_id
+     JOIN companies c ON c.id = t.company_id
+     LEFT JOIN users e ON e.id = t.assignee_id
+     ${W}
+     ORDER BY t.issued_at DESC`,
+    params
+  );
 }
 
-function touchTicket(id) {
-  db.prepare(`UPDATE tickets SET updated_at = datetime('now') WHERE id = ?`).run(id);
+async function getTicket(id) {
+  return db.get(
+    `SELECT t.*, p.name AS project_name, c.name AS company_name, e.name AS engineer_name, u.name AS creator_name
+     FROM tickets t
+     JOIN projects p ON p.id = t.project_id
+     JOIN companies c ON c.id = t.company_id
+     LEFT JOIN users e ON e.id = t.assignee_id
+     LEFT JOIN users u ON u.id = t.created_by
+     WHERE t.id = $1`,
+    [id]
+  );
 }
 
-function logWork({ ticketId, authorId, action, workDone = '', internalNote = '', visibility = 'customer' }) {
-  db.prepare(`INSERT INTO work_logs (ticket_id,author_id,action,work_done,internal_note,visibility)
-              VALUES (?,?,?,?,?,?)`).run(ticketId, authorId, action, workDone, internalNote, visibility);
-  touchTicket(ticketId);
+async function touchTicket(id, executor = db) {
+  await executor.run(`UPDATE tickets SET updated_at = NOW() WHERE id = $1`, [id]);
 }
 
-function setStatus(ticketId, status, authorId) {
-  db.prepare(`UPDATE tickets SET status=?, updated_at=datetime('now') WHERE id=?`).run(status, ticketId);
-  logWork({ ticketId, authorId, action: 'Status Change', workDone: `Status changed to "${status}"`, visibility: 'customer' });
+async function logWork({ ticketId, authorId, action, workDone = '', internalNote = '', visibility = 'customer' }, executor = db) {
+  await executor.run(
+    `INSERT INTO work_logs (ticket_id, author_id, action, work_done, internal_note, visibility)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [ticketId, authorId, action, workDone, internalNote, visibility]
+  );
+  await touchTicket(ticketId, executor);
 }
 
-function setAssignee(ticketId, engineerId, authorId) {
-  db.prepare(`UPDATE tickets SET assignee_id=?, updated_at=datetime('now') WHERE id=?`).run(engineerId || null, ticketId);
-  const eng = engineerId ? db.prepare(`SELECT name FROM users WHERE id=?`).get(engineerId) : null;
-  logWork({ ticketId, authorId, action: 'Assignment', workDone: eng ? `Assigned to ${eng.name}` : 'Assignee removed', visibility: 'customer' });
+async function setStatus(ticketId, status, authorId) {
+  await db.run(`UPDATE tickets SET status = $1, updated_at = NOW() WHERE id = $2`, [status, ticketId]);
+  await logWork({ ticketId, authorId, action: 'Status Change', workDone: `Status changed to "${status}"`, visibility: 'customer' });
 }
 
-function createTicket({ projectId, companyId, userId, title, description, fieldValues = {}, files = [] }) {
-  const project = db.prepare(`SELECT * FROM projects WHERE id=? AND company_id=?`).get(projectId, companyId);
+async function setAssignee(ticketId, engineerId, authorId) {
+  await db.run(`UPDATE tickets SET assignee_id = $1, updated_at = NOW() WHERE id = $2`, [engineerId || null, ticketId]);
+  const eng = engineerId ? await db.get(`SELECT name FROM users WHERE id = $1`, [engineerId]) : null;
+  await logWork({ ticketId, authorId, action: 'Assignment', workDone: eng ? `Assigned to ${eng.name}` : 'Assignee removed', visibility: 'customer' });
+}
+
+async function createTicket({ projectId, companyId, userId, title, description, fieldValues = {}, files = [] }) {
+  const project = await db.get(`SELECT * FROM projects WHERE id = $1 AND company_id = $2`, [projectId, companyId]);
   if (!project) throw Object.assign(new Error('Invalid project selection.'), { status: 400 });
-  const required = db.prepare(`SELECT * FROM project_fields WHERE project_id=? AND required=1 ORDER BY sort_order, id`).all(projectId);
+  const required = await db.all(`SELECT * FROM project_fields WHERE project_id = $1 AND required = 1 ORDER BY sort_order, id`, [projectId]);
   for (const f of required) {
     if (!String(fieldValues[f.id] || '').trim())
       throw Object.assign(new Error(`Field "${f.label}" is required.`), { status: 400 });
   }
-  const ticketNo = require('./helpers').nextTicketNo();
-  const tx = db.transaction(() => {
-    const { lastInsertRowid: ticketId } = db.prepare(`
-      INSERT INTO tickets (ticket_no, project_id, company_id, created_by, title, description)
-      VALUES (?,?,?,?,?,?)`).run(ticketNo, projectId, companyId, userId, title, description);
-    const insV = db.prepare(`INSERT INTO ticket_field_values (ticket_id, field_id, value) VALUES (?,?,?)`);
+  const ticketNo = await require('./helpers').nextTicketNo();
+  return db.transaction(async (tx) => {
+    const inserted = await tx.get(
+      `INSERT INTO tickets (ticket_no, project_id, company_id, created_by, title, description)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [ticketNo, projectId, companyId, userId, title, description]
+    );
+    const ticketId = inserted.id;
     for (const [fid, val] of Object.entries(fieldValues)) {
-      const f = db.prepare(`SELECT id FROM project_fields WHERE id=? AND project_id=?`).get(fid, projectId);
-      if (f && String(val).trim()) insV.run(ticketId, fid, String(val));
+      const f = await tx.get(`SELECT id FROM project_fields WHERE id = $1 AND project_id = $2`, [fid, projectId]);
+      if (f && String(val).trim()) {
+        await tx.run(
+          `INSERT INTO ticket_field_values (ticket_id, field_id, value) VALUES ($1, $2, $3)`,
+          [ticketId, fid, String(val)]
+        );
+      }
     }
-    require('./upload').persistAttachments(files, ticketId, userId);
-    logWork({ ticketId, authorId: userId, action: 'Ticket Created', workDone: `Ticket ${ticketNo} created under project "${project.name}".`, visibility: 'customer' });
+    await require('./upload').persistAttachments(files, ticketId, userId, tx);
+    await logWork(
+      { ticketId, authorId: userId, action: 'Ticket Created', workDone: `Ticket ${ticketNo} created under project "${project.name}".`, visibility: 'customer' },
+      tx
+    );
     return ticketId;
   });
-  return tx();
 }
 
 function exportRows(tickets) {
+  const { fmtIsoDate } = require('./helpers');
   return [
     ['Ticket ID', 'Company', 'Project', 'Title', 'Status', 'Assigned Engineer', 'Issued', 'Last Updated'],
-    ...tickets.map(t => [t.ticket_no, t.company_name, t.project_name, t.title, t.status, t.engineer_name || '', t.issued_at, t.updated_at])
+    ...tickets.map(t => [
+      t.ticket_no, t.company_name, t.project_name, t.title, t.status, t.engineer_name || '',
+      t.issued_at instanceof Date ? t.issued_at.toISOString() : (t.issued_at || ''),
+      t.updated_at instanceof Date ? t.updated_at.toISOString() : (t.updated_at || '')
+    ])
   ];
 }
 

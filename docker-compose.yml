@@ -8,6 +8,13 @@ services:
     environment:
       PORT: 3000
       SESSION_SECRET: "${SESSION_SECRET:-change-me-to-a-long-random-string}"
+      # Database (External PostgreSQL)
+      DB_HOST: "${DB_HOST:-192.168.100.4}"
+      DB_PORT: "${DB_PORT:-5432}"
+      DB_DATABASE: "${DB_DATABASE:-support_portal}"
+      DB_USERNAME: "${DB_USERNAME:-postgres}"
+      DB_PASSWORD: "${DB_PASSWORD:-}"
+      DB_SSLMODE: "${DB_SSLMODE:-prefer}"
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@yourcompany.com}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-change-me-before-first-start}"
       ADMIN_NAME: "${ADMIN_NAME:-System Administrator}"
@@ -19,9 +26,7 @@ services:
       SMTP_FROM: "${SMTP_FROM:-support@yourcompany.com}"
       DIGEST_CRON: "${DIGEST_CRON:-0 1 * * *}" # daily 01:00 server time
     volumes:
-      - support_data:/data                # SQLite DB (WAL) — back this up
       - support_attachments:/attachments  # attachment storage
 
 volumes:
-  support_data:
   support_attachments:

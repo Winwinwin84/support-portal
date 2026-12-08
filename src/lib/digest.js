@@ -8,23 +8,25 @@ function esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function latestWorkSummary(ticketId) {
-  const log = db.prepare(`SELECT work_done FROM work_logs
-    WHERE ticket_id=? AND visibility='customer' AND work_done != ''
-    ORDER BY created_at DESC, id DESC LIMIT 1`).get(ticketId);
+async function latestWorkSummary(ticketId) {
+  const log = await db.get(
+    `SELECT work_done FROM work_logs
+     WHERE ticket_id = $1 AND visibility = 'customer' AND work_done != ''
+     ORDER BY created_at DESC, id DESC LIMIT 1`,
+    [ticketId]
+  );
   return log ? log.work_done : '—';
 }
 
-function buildDigestHtml(companyName, projectName, tickets) {
-  const company = getSetting('company_name');
-  const rows = tickets.map(t => `
+function buildDigestHtml(company, companyName, projectName, tickets, summaries) {
+  const rows = tickets.map((t, i) => `
     <tr>
       <td style="padding:8px;border:1px solid #e5e0d8;font-family:monospace">${esc(t.ticket_no)}</td>
       <td style="padding:8px;border:1px solid #e5e0d8">${esc(t.title)}</td>
       <td style="padding:8px;border:1px solid #e5e0d8">${esc(t.status)}</td>
       <td style="padding:8px;border:1px solid #e5e0d8">${esc(fmtDateTime(t.issued_at))}</td>
       <td style="padding:8px;border:1px solid #e5e0d8;text-align:center">${daysSince(t.issued_at)}</td>
-      <td style="padding:8px;border:1px solid #e5e0d8">${esc(latestWorkSummary(t.id))}</td>
+      <td style="padding:8px;border:1px solid #e5e0d8">${esc(summaries[i])}</td>
     </tr>`).join('');
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Daily Open Ticket Digest — ${esc(projectName)}</title></head>
@@ -57,11 +59,10 @@ function buildDigestHtml(companyName, projectName, tickets) {
 }
 
 // Plain-text alternative part: HTML-only mail is a common spam trigger.
-function buildDigestText(companyName, projectName, tickets) {
-  const company = getSetting('company_name');
-  const lines = tickets.map(t =>
+function buildDigestText(company, companyName, projectName, tickets, summaries) {
+  const lines = tickets.map((t, i) =>
     `  ${t.ticket_no} | ${t.status} | ${daysSince(t.issued_at)}d open | ${t.title}\n` +
-    `    Latest: ${latestWorkSummary(t.id).replace(/\s+/g, ' ').slice(0, 160)}`);
+    `    Latest: ${summaries[i].replace(/\s+/g, ' ').slice(0, 160)}`);
   return `${company} — Daily Open Ticket Digest\n` +
     `${companyName} · Project: ${projectName} · ${new Date().toDateString()}\n\n` +
     `${tickets.length} ticket(s) currently active:\n\n${lines.join('\n')}\n\n` +
@@ -71,18 +72,29 @@ function buildDigestText(companyName, projectName, tickets) {
 
 async function runDigest({ manual = false } = {}) {
   const results = [];
-  const projects = db.prepare(`
-    SELECT p.id, p.name AS project_name, c.name AS company_name,
-           (SELECT GROUP_CONCAT(email) FROM project_digest_emails e WHERE e.project_id=p.id) AS emails
-    FROM projects p JOIN companies c ON c.id = p.company_id
-    WHERE EXISTS (SELECT 1 FROM project_digest_emails e WHERE e.project_id = p.id)
-      AND EXISTS (SELECT 1 FROM tickets t WHERE t.project_id = p.id AND t.status IN (${OPEN_STATUSES.map(() => '?').join(',')}))
-    ORDER BY c.name, p.name`).all(...OPEN_STATUSES);
+  const company = await getSetting('company_name');
+  const statusPlaceholders = OPEN_STATUSES.map((_, i) => `$${i + 1}`).join(',');
+  const projects = await db.all(
+    `SELECT p.id, p.name AS project_name, c.name AS company_name,
+            (SELECT STRING_AGG(email, ',') FROM project_digest_emails e WHERE e.project_id = p.id) AS emails
+     FROM projects p JOIN companies c ON c.id = p.company_id
+     WHERE EXISTS (SELECT 1 FROM project_digest_emails e WHERE e.project_id = p.id)
+       AND EXISTS (SELECT 1 FROM tickets t WHERE t.project_id = p.id AND t.status IN (${statusPlaceholders}))
+     ORDER BY c.name, p.name`,
+    OPEN_STATUSES
+  );
 
+  const ticketPlaceholders = OPEN_STATUSES.map((_, i) => `$${i + 2}`).join(',');
   for (const p of projects) {
-    const tickets = db.prepare(`SELECT * FROM tickets WHERE project_id=? AND status IN (${OPEN_STATUSES.map(() => '?').join(',')}) ORDER BY issued_at`).all(p.id, ...OPEN_STATUSES);
+    const tickets = await db.all(
+      `SELECT * FROM tickets WHERE project_id = $1 AND status IN (${ticketPlaceholders}) ORDER BY issued_at`,
+      [p.id, ...OPEN_STATUSES]
+    );
     const recipients = (p.emails || '').split(',').filter(Boolean);
     if (!tickets.length || !recipients.length) continue;
+
+    const summaries = await Promise.all(tickets.map(t => latestWorkSummary(t.id)));
+
     // PDF copy of the open-ticket list, attached to the digest email
     let attachments;
     try {
@@ -99,15 +111,15 @@ async function runDigest({ manual = false } = {}) {
     const res = await sendMail({
       to: recipients,
       subject: `Open tickets summary — ${p.project_name} (${tickets.length} active)`,
-      html: buildDigestHtml(p.company_name, p.project_name, tickets),
-      text: buildDigestText(p.company_name, p.project_name, tickets),
+      html: buildDigestHtml(company, p.company_name, p.project_name, tickets, summaries),
+      text: buildDigestText(company, p.company_name, p.project_name, tickets, summaries),
       attachments
     });
     results.push({ project: p.project_name, recipients: recipients.length, tickets: tickets.length, ...res });
-    audit(null, manual ? 'digest.manual' : 'digest.daily',
+    await audit(null, manual ? 'digest.manual' : 'digest.daily',
       `project=${p.project_name} tickets=${tickets.length} to=${recipients.join(';')} ${res.ok ? 'OK' : 'FAILED: ' + res.error}`);
   }
-  if (!results.length) audit(null, manual ? 'digest.manual' : 'digest.daily', 'No projects with open tickets and digest recipients');
+  if (!results.length) await audit(null, manual ? 'digest.manual' : 'digest.daily', 'No projects with open tickets and digest recipients');
   return results;
 }
 
