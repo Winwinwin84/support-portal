@@ -56,19 +56,72 @@ async function statusCounts(f) {
   return STATUSES.map(s => ({ status: s, count: map[s] || 0 }));
 }
 
+// ---- Customer dashboard: overall tiles, per-project breakdown, recent activity ----
+// Scoped to the projects this user can see (company + allocation), so counts
+// are always per-project relevant rather than a blended company total.
+async function dashboardData(user) {
+  const ids = await visibleProjectIds(user);
+  const empty = { tiles: { open: 0, inProgress: 0, pending: 0, resolved30: 0 }, projects: [], recent: [] };
+  if (!ids.length) return empty;
+  const ph = ids.map((_, i) => `$${i + 2}`).join(','); // $1 = company in every query
+  const params = [user.company_id, ...ids];
+  const scope = `t.company_id = $1 AND t.project_id IN (${ph})`;
+  const [byStatus, projRows, recent, resolved30] = await Promise.all([
+    db.all(`SELECT status, COUNT(*)::int c FROM tickets t WHERE ${scope} GROUP BY status`, params),
+    db.all(`
+      SELECT p.id, p.name, t.status, COUNT(t.id)::int AS c, MAX(t.updated_at) AS last_updated
+      FROM projects p
+      LEFT JOIN tickets t ON t.project_id = p.id AND t.company_id = $1
+      WHERE p.id IN (${ph})
+      GROUP BY p.id, p.name, t.status
+      ORDER BY p.name`, params),
+    db.all(`SELECT t.id, t.ticket_no, t.title, t.status, t.updated_at, p.name AS project_name
+      FROM tickets t JOIN projects p ON p.id = t.project_id
+      WHERE ${scope}
+      ORDER BY t.updated_at DESC LIMIT 5`, params),
+    db.all(`SELECT COUNT(*)::int c FROM tickets t
+      WHERE ${scope} AND t.status IN ('Resolved','Closed')
+        AND t.updated_at >= NOW() - INTERVAL '30 days'`, params)
+  ]);
+  const sm = Object.fromEntries(byStatus.map(r => [r.status, r.c]));
+  const cards = new Map();
+  for (const r of projRows) {
+    let c = cards.get(r.id);
+    if (!c) { c = { id: r.id, name: r.name, counts: {}, total: 0, active: 0, lastUpdated: null }; cards.set(r.id, c); }
+    if (r.status) {
+      c.counts[r.status] = r.c;
+      c.total += r.c;
+      if (r.status !== 'Resolved' && r.status !== 'Closed') c.active += r.c;
+    }
+    if (r.last_updated && (!c.lastUpdated || r.last_updated > c.lastUpdated)) c.lastUpdated = r.last_updated;
+  }
+  return {
+    tiles: {
+      open: sm['Open'] || 0,
+      inProgress: sm['In Progress'] || 0,
+      pending: sm['Pending Customer'] || 0,
+      resolved30: resolved30[0] ? resolved30[0].c : 0
+    },
+    projects: [...cards.values()],
+    recent
+  };
+}
+
 router.get('/', asyncHandler(async (req, res) => {
   const f = await buildFilter(req, res.locals.user);
-  const [counts, projects, tickets] = await Promise.all([
+  const [counts, projects, tickets, dash] = await Promise.all([
     statusCounts(f),
     myProjects(res.locals.user),
-    queryTickets(f)
+    queryTickets(f),
+    dashboardData(res.locals.user)
   ]);
   res.render('portal/dashboard', {
     filters: f,
     projects,
     tickets,
     statusCounts: counts,
-    totalCount: counts.reduce((s, c) => s + c.count, 0)
+    totalCount: counts.reduce((s, c) => s + c.count, 0),
+    dash
   });
 }));
 

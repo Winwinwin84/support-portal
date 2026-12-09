@@ -61,6 +61,25 @@ small.muted { font-size: .8rem; }
 .stat .num { font-size: 5.6rem; font-weight: 600; color: var(--sage-dark); line-height: 1.05; }
 .stat .lbl { color: var(--muted); font-size: .85rem; }
 
+/* ---------- Customer dashboard ---------- */
+.dash-tiles { margin-bottom: 22px; }
+.card.tile { text-align: center; padding: 18px 12px; margin-bottom: 0; }
+.card.tile .num { font-size: 2.2rem; font-weight: 600; color: var(--sage-dark); line-height: 1.1; }
+.card.tile .lbl { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+.dash-projects { margin-bottom: 22px; }
+.proj-card { margin-bottom: 0; }
+.proj-card .card-title-row { margin-bottom: 6px; }
+.proj-name { font-weight: 600; font-size: 1.02rem; }
+.stack { display: flex; height: 10px; border-radius: 499px; overflow: hidden; background: var(--bg-alt); margin: 10px 0 10px; }
+.stack .seg { display: block; height: 100%; min-width: 4px; }
+.stack .seg.Open { background: #e2a55a; }
+.stack .seg.InProgress { background: #7fa3b6; }
+.stack .seg.PendingCustomer { background: #cbb37e; }
+.stack .seg.Resolved { background: var(--sage); }
+.stack .seg.Closed { background: #c9c4ba; }
+.proj-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.proj-last { font-size: .8rem; margin-top: 10px; }
+
 /* ---------- Forms ---------- */
 label { display: block; font-size: .84rem; font-weight: 600; color: var(--ink); margin: 14px 0 5px; }
 label:first-of-type { margin-top: 0; }
