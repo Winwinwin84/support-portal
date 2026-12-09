@@ -9,6 +9,9 @@ services:
       PORT: 3000
       TZ: "${TZ:-Asia/Kuala_Lumpur}"
       SESSION_SECRET: "${SESSION_SECRET:-change-me-to-a-long-random-string}"
+      # Staff Hub launch SSO + staff login fallback (same secret as Staff Hub)
+      SSO_SHARED_SECRET: "${SSO_SHARED_SECRET:-}"
+      SSO_HUB_URL: "${SSO_HUB_URL:-}"
       # Database (External PostgreSQL)
       DB_HOST: "${DB_HOST:-192.168.100.4}"
       DB_PORT: "${DB_PORT:-5432}"
