@@ -44,6 +44,7 @@ app.use(async (req, res, next) => {
 app.use(loadUser);
 
 app.use('/', require('./routes/auth'));
+app.use('/sso', require('./routes/sso'));
 app.use('/portal', require('./routes/portal'));
 app.use('/staff', require('./routes/staff'));
 app.use('/admin', require('./routes/admin'));
