@@ -5,7 +5,7 @@ const { parseFilters, queryTickets, createTicket, exportRows, facetCounts } = re
 const { upload, cleanupFiles } = require('../lib/upload');
 const { audit, toCSV } = require('../lib/helpers');
 const { ticketListPdf } = require('../lib/pdf');
-const { createTrackerTask } = require('../lib/tracker');
+const { createTrackerTask, getTrackerTaskStatus } = require('../lib/tracker');
 
 const router = express.Router();
 router.use(requireStaff);
@@ -48,6 +48,19 @@ router.post('/tickets/:id/tracker-task', asyncHandler(async (req, res) => {
     flash(req, 'error', 'Could not create tracker task: ' + (e.message || 'tracker unreachable'));
   }
   res.redirect('/tickets/' + t.id);
+}));
+
+// JSON: does a tracker task already exist for this ticket? (proxy, keeps the
+// internal token server-side). Fails soft so the ticket page never breaks.
+router.get('/tickets/:id/tracker-task-status', asyncHandler(async (req, res) => {
+  const tid = parseInt(req.params.id, 10);
+  const t = await db.get('SELECT * FROM tickets WHERE id = $1', [tid]);
+  if (!t) return res.status(404).json({ exists: false });
+  try {
+    res.json(await getTrackerTaskStatus({ ticket: t }));
+  } catch (e) {
+    res.json({ exists: false, error: e.message || 'tracker unreachable' });
+  }
 }));
 
 router.get('/', asyncHandler(async (req, res) => {

@@ -102,9 +102,24 @@
     </form>
     <h2 style="margin-top:18px">Delivery Tracker</h2>
     <p class="muted" style="font-size:13px">Raise a task in the linked project plan for this ticket. One task per ticket; the task keeps a link back here.</p>
-    <form method="post" action="/staff/tickets/<%= ticket.id %>/tracker-task">
-      <div class="form-actions"><button class="btn">Create Tracker Task</button></div>
-    </form>
+    <div id="tracker-task-box">
+      <form method="post" action="/staff/tickets/<%= ticket.id %>/tracker-task">
+        <div class="form-actions"><button class="btn">Create Tracker Task</button></div>
+      </form>
+    </div>
+    <script>
+      // Show whether a delivery task already exists for this ticket (fails soft).
+      fetch('/staff/tickets/<%= ticket.id %>/tracker-task-status')
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          if (!d || !d.exists) return;
+          const box = document.getElementById('tracker-task-box');
+          const esc = s => String(s || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+          box.innerHTML = '<div class="form-actions"><a class="btn" href="' + esc(d.url) + '" target="_blank" rel="noopener">'
+            + '✓ Delivery task raised — ' + esc(d.status) + ' (' + (d.progress || 0) + '%) · open in tracker</a></div>';
+        })
+        .catch(() => {});
+    </script>
   </div>
 
   <div class="card">
