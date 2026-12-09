@@ -513,7 +513,8 @@ router.get('/settings', asyncHandler(async (req, res) => {
 router.post('/settings', asyncHandler(async (req, res) => {
   for (const k of SETTING_KEYS) {
     if (k === 'smtp_pass' && req.body[k] === '••••••••') continue; // keep stored password
-    if (req.body[k] !== undefined) await setSetting(k, req.body[k].trim());
+    // Only plain strings: an array/object in the body would crash .trim().
+    if (typeof req.body[k] === 'string') await setSetting(k, req.body[k].trim());
   }
   await audit(res.locals.user.id, 'settings.update', 'system settings changed');
   flash(req, 'success', 'Settings saved.');
