@@ -100,6 +100,11 @@
       </select>
       <div class="form-actions"><button class="btn btn-primary">Assign</button></div>
     </form>
+    <h2 style="margin-top:18px">Delivery Tracker</h2>
+    <p class="muted" style="font-size:13px">Raise a task in the linked project plan for this ticket. One task per ticket; the task keeps a link back here.</p>
+    <form method="post" action="/staff/tickets/<%= ticket.id %>/tracker-task">
+      <div class="form-actions"><button class="btn">Create Tracker Task</button></div>
+    </form>
   </div>
 
   <div class="card">

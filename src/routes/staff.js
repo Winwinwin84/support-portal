@@ -5,6 +5,7 @@ const { parseFilters, queryTickets, createTicket, exportRows, facetCounts } = re
 const { upload, cleanupFiles } = require('../lib/upload');
 const { audit, toCSV } = require('../lib/helpers');
 const { ticketListPdf } = require('../lib/pdf');
+const { createTrackerTask } = require('../lib/tracker');
 
 const router = express.Router();
 router.use(requireStaff);
@@ -23,6 +24,31 @@ const fieldsFor = projectIds => {
 function buildFilter(req) {
   return parseFilters(req.query);
 }
+
+// Raise a delivery task in the project tracker from this ticket.
+router.post('/tickets/:id/tracker-task', asyncHandler(async (req, res) => {
+  const tid = parseInt(req.params.id, 10);
+  const t = await db.get('SELECT * FROM tickets WHERE id = $1', [tid]);
+  if (!t) return res.status(404).render('error', { message: 'Ticket not found.' });
+  const u = res.locals.user;
+  try {
+    const r = await createTrackerTask({ ticket: t, user: u });
+    await db.run(
+      `INSERT INTO work_logs (ticket_id, author_id, action, work_done, internal_note, visibility)
+       VALUES ($1, $2, 'Tracker Task', $3, '', 'internal')`,
+      [t.id, u.id, r.existing
+        ? `Tracker task already existed for ${t.ticket_no}.`
+        : `Created tracker task in the linked delivery plan (task ${r.task_id}).`]
+    );
+    await audit(u.id, 'tracker_task_created', `${t.ticket_no} -> ${r.task_id}`);
+    flash(req, 'success', r.existing
+      ? 'A tracker task already exists for this ticket.'
+      : 'Tracker task created in the linked plan.');
+  } catch (e) {
+    flash(req, 'error', 'Could not create tracker task: ' + (e.message || 'tracker unreachable'));
+  }
+  res.redirect('/tickets/' + t.id);
+}));
 
 router.get('/', asyncHandler(async (req, res) => {
   const f = buildFilter(req);

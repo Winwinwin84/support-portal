@@ -17,6 +17,7 @@ module.exports = {
   sessionSecret: process.env.SESSION_SECRET || 'change-me-in-production',
   ssoSecret: process.env.SSO_SHARED_SECRET || '',
   hubUrl: process.env.SSO_HUB_URL || '',
+  trackerUrl: (process.env.TRACKER_URL || 'http://bitmapvision.theworkpc.com:8628').replace(/\/+$/, ''),
   db: process.env.DATABASE_URL
     ? {
         connectionString: process.env.DATABASE_URL,
