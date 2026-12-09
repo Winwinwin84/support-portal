@@ -5,7 +5,7 @@ const { asyncHandler } = require('../middleware/auth');
 
 const router = express.Router();
 
-const HOME = { customer: '/portal', staff: '/staff' };
+const HOME = { customer: '/portal/overview', staff: '/staff' };
 
 router.get('/', (req, res) => {
   const u = res.locals.user;

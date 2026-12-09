@@ -9,7 +9,7 @@
 <body>
 <header class="topbar">
   <div class="container topbar-inner">
-    <a class="brand" href="<%= user ? (user.role === 'staff' ? (user.is_admin ? '/admin' : '/staff') : '/portal') : '/' %>"><%= brandName %> <span>·</span> Support</a>
+    <a class="brand" href="<%= user ? (user.role === 'staff' ? (user.is_admin ? '/admin' : '/staff') : '/portal/overview') : '/' %>"><%= brandName %> <span>·</span> Support</a>
     <% if (user && user.role === 'customer') { %>
       <nav>
         <a href="/portal/overview" class="<%= currentPath === '/overview' ? 'active' : '' %>">Overview</a>
