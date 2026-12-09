@@ -10,8 +10,9 @@ function parseFilters(q, opts = {}) {
   if (q.project) f.projectId = +q.project;
   if (q.status && STATUSES.includes(q.status)) f.status = q.status;
   if (q.engineer) f.engineerId = +q.engineer;
-  if (q.from) f.from = q.from;
-  if (q.to) f.to = q.to;
+  // Only ISO dates reach Postgres; anything else would abort the query with a 500.
+  if (q.from && /^\d{4}-\d{2}-\d{2}$/.test(q.from)) f.from = q.from;
+  if (q.to && /^\d{4}-\d{2}-\d{2}$/.test(q.to)) f.to = q.to;
   if (q.q) f.q = q.q.trim();
   return f;
 }
