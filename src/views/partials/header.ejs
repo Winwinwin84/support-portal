@@ -12,6 +12,7 @@
     <a class="brand" href="<%= user ? (user.role === 'staff' ? (user.is_admin ? '/admin' : '/staff') : '/portal') : '/' %>"><%= brandName %> <span>·</span> Support</a>
     <% if (user && user.role === 'customer') { %>
       <nav>
+        <a href="/portal/overview" class="<%= currentPath === '/overview' ? 'active' : '' %>">Overview</a>
         <a href="/portal" class="<%= currentPath === '/' ? 'active' : '' %>">My Tickets</a>
         <a href="/portal/new" class="<%= currentPath === '/new' ? 'active' : '' %>">New Ticket</a>
       </nav>

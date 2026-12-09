@@ -109,20 +109,24 @@ async function dashboardData(user) {
 
 router.get('/', asyncHandler(async (req, res) => {
   const f = await buildFilter(req, res.locals.user);
-  const [counts, projects, tickets, dash] = await Promise.all([
+  const [counts, projects, tickets] = await Promise.all([
     statusCounts(f),
     myProjects(res.locals.user),
-    queryTickets(f),
-    dashboardData(res.locals.user)
+    queryTickets(f)
   ]);
   res.render('portal/dashboard', {
     filters: f,
     projects,
     tickets,
     statusCounts: counts,
-    totalCount: counts.reduce((s, c) => s + c.count, 0),
-    dash
+    totalCount: counts.reduce((s, c) => s + c.count, 0)
   });
+}));
+
+// Standalone Overview dashboard (kept off the ticket list so the table page stays compact).
+router.get('/overview', asyncHandler(async (req, res) => {
+  const dash = await dashboardData(res.locals.user);
+  res.render('portal/overview', { dash });
 }));
 
 router.get('/new', asyncHandler(async (req, res) => {

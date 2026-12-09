@@ -1,0 +1,72 @@
+<%- include('../partials/header') %>
+<% const pageTitle = 'Overview'; %>
+<div class="card-title-row">
+  <div>
+    <h1>Overview</h1>
+    <p class="muted mt0"><%= companyName %></p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn-terra" href="/portal/new">+ New Ticket</a>
+  </div>
+</div>
+
+<% if (!dash.projects.length) { %>
+<div class="card"><p class="muted mb0">You are not allocated to any project yet, so there is nothing to show here. Contact your administrator if you think this is wrong.</p></div>
+<% } else { %>
+<div class="grid cols-4 dash-tiles">
+  <div class="card tile"><div class="num"><%= dash.tiles.open %></div><div class="lbl">Open</div></div>
+  <div class="card tile"><div class="num"><%= dash.tiles.inProgress %></div><div class="lbl">In Progress</div></div>
+  <div class="card tile"><div class="num"><%= dash.tiles.pending %></div><div class="lbl">Waiting on you</div></div>
+  <div class="card tile"><div class="num"><%= dash.tiles.resolved30 %></div><div class="lbl">Resolved last 30 days</div></div>
+</div>
+
+<div class="grid cols-2 dash-projects">
+  <% const STATUS_ORDER = ['Open','In Progress','Pending Customer','Resolved','Closed']; %>
+  <% dash.projects.forEach(p => { %>
+  <div class="card proj-card">
+    <div class="card-title-row">
+      <a class="proj-name" href="/portal?project=<%= p.id %>"><%= p.name %></a>
+      <span class="muted"><%= p.active %> active · <%= p.total %> total</span>
+    </div>
+    <% if (p.total) { %>
+      <div class="stack">
+        <% STATUS_ORDER.forEach(s => { const n = p.counts[s] || 0; if (n) { %>
+          <span class="seg <%= s.replace(/\s/g,'') %>" style="width:<%= (n / p.total * 100).toFixed(2) %>%" title="<%= s %>: <%= n %>"></span>
+        <% } }) %>
+      </div>
+      <div class="proj-pills">
+        <% STATUS_ORDER.forEach(s => { const n = p.counts[s] || 0; if (n) { %>
+          <span class="pill <%= s.replace(/\s/g,'') %>"><%= s %> <b><%= n %></b></span>
+        <% } }) %>
+      </div>
+      <div class="proj-last muted">Last updated <%= fmtDateTime(p.lastUpdated) %></div>
+    <% } else { %>
+      <div class="muted">No tickets yet. <a href="/portal/new">Raise one for this project →</a></div>
+    <% } %>
+  </div>
+  <% }) %>
+</div>
+
+<% if (dash.recent.length) { %>
+<div class="card">
+  <div class="card-title-row"><h2>Recently updated</h2></div>
+  <div class="table-wrap">
+    <table class="data">
+      <tbody>
+      <% dash.recent.forEach(t => { %>
+        <tr onclick="location.href='/tickets/<%= t.id %>'" style="cursor:pointer">
+          <td class="mono"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
+          <td><%= t.title %></td>
+          <td class="muted"><%= t.project_name %></td>
+          <td><span class="pill <%= t.status.replace(/\s/g,'') %>"><%= t.status %></span></td>
+          <td class="nowrap"><%= fmtDateTime(t.updated_at) %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+<% } %>
+<%- include('../partials/footer') %>
+<%- include('../partials/toast') %>
