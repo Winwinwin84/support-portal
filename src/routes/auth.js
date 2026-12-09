@@ -1,6 +1,9 @@
 const express = require('express');
+const crypto = require('crypto');
+const config = require('../config');
 const db = require('../db');
-const { verifyPassword, audit } = require('../lib/helpers');
+const { hashPassword, verifyPassword, audit } = require('../lib/helpers');
+const { verifyAgainstHub } = require('../lib/sso');
 const { asyncHandler } = require('../middleware/auth');
 
 const router = express.Router();
@@ -21,13 +24,26 @@ router.post('/login', asyncHandler(async (req, res) => {
     return res.status(401).render('login', { tab: entry, error: msg });
   };
   const id = identifier.trim().toLowerCase();
-  const u = await db.get(
+  let u = await db.get(
     `SELECT u.*, c.name AS company_name FROM users u
      LEFT JOIN companies c ON c.id = u.company_id
      WHERE lower(u.email) = $1 OR lower(u.user_id) = $2`,
     [id, id]
   );
-  if (!u || !verifyPassword(password, u.password_hash)) return fail('Invalid credentials.');
+  const localOk = u && verifyPassword(password, u.password_hash);
+
+  // Staff/admin entries fall back to Staff Hub (source of truth for staff
+  // credentials) when there is no local match. Customers never touch the hub.
+  if (!localOk && entry !== 'customer') {
+    const hub = await verifyAgainstHub(identifier.trim(), password, {
+      hubUrl: config.hubUrl, secret: config.ssoSecret
+    });
+    if (hub) {
+      u = await provisionFromHub(hub);
+    }
+  }
+
+  if (!u || !(localOk || u._hubVerified)) return fail('Invalid credentials.');
   if (!u.active) return fail('This account has been deactivated. Contact your administrator.');
 
   // Entry-point role enforcement (tenant isolation is data-level, this is UX-level routing)
@@ -45,6 +61,37 @@ router.post('/login', asyncHandler(async (req, res) => {
     res.redirect(entry === 'admin' ? '/admin' : HOME[u.role]);
   });
 }));
+
+/**
+ * Find or create the local staff account matching a Staff Hub verification.
+ * Passwords are random and unusable here: Staff Hub verifies every login.
+ */
+async function provisionFromHub(hub) {
+  const userId = String(hub.staff_id || hub.username).trim();
+  const email = hub.email ? String(hub.email).trim().toLowerCase() : null;
+
+  let u = await db.get(
+    `SELECT * FROM users WHERE lower(user_id) = $1 OR ($2::text IS NOT NULL AND lower(email) = $2)`,
+    [userId.toLowerCase(), email]
+  );
+
+  if (!u) {
+    await db.run(
+      `INSERT INTO users (user_id, email, password_hash, name, role, is_admin, active)
+       VALUES ($1, $2, $3, $4, 'staff', $5, 1)`,
+      [userId, email, hashPassword(crypto.randomBytes(32).toString('hex')), hub.name || userId, hub.role === 'admin' ? 1 : 0]
+    );
+    u = await db.get(`SELECT * FROM users WHERE lower(user_id) = $1`, [userId.toLowerCase()]);
+  }
+
+  if (!u) return null;
+
+  // Customer accounts can never be entered via Staff Hub verification.
+  if (u.role !== 'staff') return null;
+
+  u._hubVerified = true;
+  return u;
+}
 
 router.get('/logout', asyncHandler(async (req, res) => {
   if (req.session && req.session.uid) await audit(req.session.uid, 'logout', '');

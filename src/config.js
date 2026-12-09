@@ -16,6 +16,7 @@ module.exports = {
   port: parseInt(process.env.PORT || '3000', 10),
   sessionSecret: process.env.SESSION_SECRET || 'change-me-in-production',
   ssoSecret: process.env.SSO_SHARED_SECRET || '',
+  hubUrl: process.env.SSO_HUB_URL || '',
   db: process.env.DATABASE_URL
     ? {
         connectionString: process.env.DATABASE_URL,

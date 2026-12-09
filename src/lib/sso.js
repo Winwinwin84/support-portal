@@ -52,4 +52,27 @@ function consumeJti(jti, ttlMs = 120000) {
   return true;
 }
 
-module.exports = { verifyLaunchToken, consumeJti };
+/**
+ * Ask Staff Hub (source of truth for staff credentials) to verify a
+ * username/email + password. Returns the staff payload, or null when the
+ * hub is not configured, unreachable, or refuses. Never used for customers.
+ */
+async function verifyAgainstHub(identifier, password, { hubUrl, secret, fetchFn = fetch } = {}) {
+  if (!hubUrl || !secret) return null;
+
+  try {
+    const res = await fetchFn(hubUrl.replace(/\/+$/, '') + '/api/auth/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-SSO-Secret': secret },
+      body: JSON.stringify({ identifier, password }),
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && data.valid ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { verifyLaunchToken, consumeJti, verifyAgainstHub };

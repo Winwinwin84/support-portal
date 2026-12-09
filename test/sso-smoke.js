@@ -3,7 +3,7 @@
 
 const assert = require('assert');
 const crypto = require('crypto');
-const { verifyLaunchToken, consumeJti } = require('../src/lib/sso');
+const { verifyLaunchToken, consumeJti, verifyAgainstHub } = require('../src/lib/sso');
 
 const SECRET = 'smoke-test-secret-0123456789abcdef';
 
@@ -77,4 +77,23 @@ function basePayload(overrides = {}) {
   console.log('ok  replay blocked, fresh jti accepted');
 }
 
-console.log('\nAll SSO token smoke tests passed.');
+// 7. Hub credential fallback: valid response returned, refusals and errors become null.
+(async () => {
+  const okFetch = async (url, opts) => {
+    assert.ok(url.endsWith('/api/auth/verify'));
+    assert.strictEqual(opts.headers['X-SSO-Secret'], 'svc-secret');
+    const body = JSON.parse(opts.body);
+    assert.strictEqual(body.identifier, 'jsmith');
+    return { ok: true, json: async () => ({ valid: true, staff_id: 'STF-1', username: 'jsmith' }) };
+  };
+  const hubUser = await verifyAgainstHub('jsmith', 'pw', { hubUrl: 'http://hub.test/', secret: 'svc-secret', fetchFn: okFetch });
+  assert.strictEqual(hubUser.staff_id, 'STF-1');
+
+  const refuseFetch = async () => ({ ok: false, json: async () => ({}) });
+  assert.strictEqual(await verifyAgainstHub('x', 'y', { hubUrl: 'http://hub.test', secret: 's', fetchFn: refuseFetch }), null);
+  assert.strictEqual(await verifyAgainstHub('x', 'y', { hubUrl: '', secret: 's' }), null);
+  assert.strictEqual(await verifyAgainstHub('x', 'y', { hubUrl: 'http://hub.test', secret: 's', fetchFn: async () => { throw new Error('down'); } }), null);
+  console.log('ok  hub fallback accepts valid, nulls on refusal/error/unconfigured');
+
+  console.log('\nAll SSO token smoke tests passed.');
+})();
