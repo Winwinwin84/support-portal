@@ -13,7 +13,7 @@
 <div class="grid cols-2">
   <div class="card">
     <h2>Management</h2>
-    <div class="btn-row" style="flex-direction:column;align-items:stretch">
+    <div class="btn-row admin-links" style="flex-direction:column;align-items:stretch">
       <a class="btn btn-ghost" href="/admin/companies">🏢 Companies</a>
       <a class="btn btn-ghost" href="/admin/projects">📁 Projects &amp; Dynamic Forms</a>
       <a class="btn btn-ghost" href="/admin/users">👥 Users</a>
@@ -25,15 +25,15 @@
   <div class="card">
     <h2>Recent Tickets</h2>
     <div class="table-wrap">
-      <table class="data">
+      <table class="data mstack">
         <thead><tr><th>ID</th><th>Company</th><th>Title</th><th>Status</th></tr></thead>
         <tbody>
         <% recent.forEach(t => { %>
           <tr>
-            <td class="mono"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
-            <td><%= t.company_name %></td>
-            <td><%= t.title %></td>
-            <td><span class="pill <%= t.status.replace(/\s/g,'') %>"><%= t.status %></span></td>
+            <td class="mono" data-label="Ticket ID"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
+            <td data-label="Company"><%= t.company_name %></td>
+            <td data-label="Title"><%= t.title %></td>
+            <td data-label="Status"><span class="pill <%= t.status.replace(/\s/g,'') %>"><%= t.status %></span></td>
           </tr>
         <% }) %>
         </tbody>
