@@ -51,15 +51,15 @@
 <div class="card">
   <div class="card-title-row"><h2>Recently updated</h2></div>
   <div class="table-wrap">
-    <table class="data">
+    <table class="data stack">
       <tbody>
       <% dash.recent.forEach(t => { %>
         <tr onclick="location.href='/tickets/<%= t.id %>'" style="cursor:pointer">
-          <td class="mono"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
-          <td><%= t.title %></td>
-          <td class="muted"><%= t.project_name %></td>
-          <td><span class="pill <%= t.status.replace(/\s/g,'') %>"><%= t.status %></span></td>
-          <td class="nowrap"><%= fmtDateTime(t.updated_at) %></td>
+          <td class="mono" data-label="Ticket ID"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
+          <td data-label="Title"><%= t.title %></td>
+          <td class="muted" data-label="Project"><%= t.project_name %></td>
+          <td data-label="Status"><span class="pill <%= t.status.replace(/\s/g,'') %>"><%= t.status %></span></td>
+          <td class="nowrap" data-label="Updated"><%= fmtDateTime(t.updated_at) %></td>
         </tr>
       <% }) %>
       </tbody>

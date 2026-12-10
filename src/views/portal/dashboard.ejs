@@ -52,7 +52,7 @@
 
 <div class="card">
   <div class="table-wrap">
-    <table class="data">
+    <table class="data stack">
       <thead><tr>
         <th>Ticket ID</th><th>Project</th><th>Title</th><th>Status</th><th>Issued</th><th>Last Updated</th>
       </tr></thead>
@@ -62,12 +62,12 @@
       <% } %>
       <% tickets.forEach(t => { %>
         <tr onclick="location.href='/tickets/<%= t.id %>'" style="cursor:pointer">
-          <td class="mono"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
-          <td><%= t.project_name %></td>
-          <td><%= t.title %></td>
-          <td><span class="pill <%= t.status.replace(/\s/g, '') %>"><%= t.status %></span></td>
-          <td class="nowrap"><%= fmtDateTime(t.issued_at) %></td>
-          <td class="nowrap"><%= fmtDateTime(t.updated_at) %></td>
+          <td class="mono" data-label="Ticket ID"><a href="/tickets/<%= t.id %>"><%= t.ticket_no %></a></td>
+          <td data-label="Project"><%= t.project_name %></td>
+          <td data-label="Title"><%= t.title %></td>
+          <td data-label="Status"><span class="pill <%= t.status.replace(/\s/g, '') %>"><%= t.status %></span></td>
+          <td class="nowrap" data-label="Issued"><%= fmtDateTime(t.issued_at) %></td>
+          <td class="nowrap" data-label="Last Updated"><%= fmtDateTime(t.updated_at) %></td>
         </tr>
       <% }) %>
       </tbody>
