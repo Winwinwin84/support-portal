@@ -51,25 +51,25 @@
 
 <div class="card">
   <div class="table-wrap">
-    <table class="data">
+    <table class="data stack">
       <thead><tr><th>Name</th><th>User ID</th><th>Email</th><th>Role</th><th>Company</th><th>Status</th><th>New Password</th><th></th></tr></thead>
       <tbody>
       <% users.forEach(u => { const fid = 'fu-' + u.id; %>
         <tr>
-          <td><input type="text" name="name" value="<%= u.name %>" form="<%= fid %>" style="min-width:130px"></td>
-          <td><input type="text" name="user_id" value="<%= u.user_id %>" form="<%= fid %>" style="min-width:100px" class="mono"></td>
-          <td><input type="text" name="email" value="<%= u.email || '' %>" form="<%= fid %>" style="min-width:170px" placeholder="— none —"></td>
-          <td class="nowrap">
+          <td data-label="Name"><input type="text" name="name" value="<%= u.name %>" form="<%= fid %>" style="min-width:130px"></td>
+          <td data-label="User ID"><input type="text" name="user_id" value="<%= u.user_id %>" form="<%= fid %>" style="min-width:100px" class="mono"></td>
+          <td data-label="Email"><input type="text" name="email" value="<%= u.email || '' %>" form="<%= fid %>" style="min-width:170px" placeholder="— none —"></td>
+          <td class="nowrap" data-label="Role">
             <%= u.role === 'staff' ? 'Internal' : 'Customer' %>
             <% if (u.is_admin) { %><span class="pill Resolved">admin</span><% } %>
           </td>
-          <td>
+          <td data-label="Company">
             <select name="company_id" form="<%= fid %>">
               <option value="">—</option>
               <% companies.forEach(c => { %><option value="<%= c.id %>" <%= u.company_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
             </select>
           </td>
-          <td class="nowrap">
+          <td class="nowrap" data-label="Status">
             <label class="checkbox-row" style="margin:0">
               <input type="checkbox" name="active" value="1" <%= u.active ? 'checked' : '' %> form="<%= fid %>">
               <%= u.active ? 'Active' : 'Disabled' %>
@@ -80,7 +80,7 @@
               </label>
             <% } %>
           </td>
-          <td><input type="password" name="password" placeholder="optional" form="<%= fid %>" style="width:110px" autocomplete="new-password"></td>
+          <td data-label="New Password"><input type="password" name="password" placeholder="optional" form="<%= fid %>" style="width:110px" autocomplete="new-password"></td>
           <td class="nowrap right">
             <form id="<%= fid %>" method="post" action="/admin/users/<%= u.id %>/update" style="display:inline"></form>
             <button class="btn btn-ghost" form="<%= fid %>">Save</button>
