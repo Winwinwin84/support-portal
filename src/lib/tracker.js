@@ -39,4 +39,22 @@ async function createTrackerTask({ ticket, user }) {
   return body;
 }
 
-module.exports = { createTrackerTask };
+async function getTrackerTaskStatus({ ticket }) {
+  if (!config.ssoSecret) return { exists: false };
+
+  const res = await fetch(
+    `${config.trackerUrl}/api/tickets/task-status?ticketing_project_id=${encodeURIComponent(ticket.project_id)}&ticket_id=${encodeURIComponent(ticket.id)}`,
+    {
+      headers: { 'X-Internal-Token': config.ssoSecret },
+      signal: AbortSignal.timeout(8000)
+    }
+  );
+  if (!res.ok) {
+    const err = new Error(`Tracker responded with HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+module.exports = { createTrackerTask, getTrackerTaskStatus };

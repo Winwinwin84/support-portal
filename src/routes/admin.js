@@ -323,6 +323,18 @@ router.post('/users/:id/update', asyncHandler(async (req, res) => {
     const cid = +company_id || null;
     const role = cid && !u.is_admin ? 'customer' : (u.role === 'customer' && !cid ? 'staff' : u.role);
     const converted = role !== u.role;
+    // Guard the admin roster: the delete route refuses to remove the last admin or
+    // let you delete yourself, so the edit form must not be a way around that.
+    const losingAdmin = u.role === 'staff' && u.is_admin && (role !== 'staff' || !is_admin || !active);
+    if (u.id === res.locals.user.id && losingAdmin)
+      throw new Error('You cannot remove your own administrator privileges or deactivate your own account.');
+    if (losingAdmin && u.id !== res.locals.user.id) {
+      const others = await db.get(
+        `SELECT COUNT(*)::int AS c FROM users WHERE role = 'staff' AND is_admin = 1 AND active = 1 AND id <> $1`,
+        [u.id]
+      );
+      if (!others.c) throw new Error('Cannot remove administrator rights from the last active administrator.');
+    }
     await db.run(
       `UPDATE users
        SET user_id = $1, name = $2, email = $3, role = $4, company_id = $5, is_admin = $6, active = $7,
@@ -501,7 +513,8 @@ router.get('/settings', asyncHandler(async (req, res) => {
 router.post('/settings', asyncHandler(async (req, res) => {
   for (const k of SETTING_KEYS) {
     if (k === 'smtp_pass' && req.body[k] === '••••••••') continue; // keep stored password
-    if (req.body[k] !== undefined) await setSetting(k, req.body[k].trim());
+    // Only plain strings: an array/object in the body would crash .trim().
+    if (typeof req.body[k] === 'string') await setSetting(k, req.body[k].trim());
   }
   await audit(res.locals.user.id, 'settings.update', 'system settings changed');
   flash(req, 'success', 'Settings saved.');
