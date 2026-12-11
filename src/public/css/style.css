@@ -296,15 +296,15 @@ table.data .nowrap { white-space: nowrap; }
   table.data.mstack td.nowrap { display: flex; }
   table.data.mstack td.right { justify-content: flex-end; gap: 8px; }
 
-  /* compact top bar: brand hidden, one user line + scrollable nav pills */
-  .topbar-inner { display: flex; flex-direction: column; align-items: stretch; gap: 4px; height: auto; padding: 6px 0 8px; }
+  /* compact top bar: nav pills + Sign out bubble share one row */
+  .topbar-inner { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; height: auto; padding: 8px 14px; }
   .brand { display: none; }
-  .userbox { text-align: left; font-size: .75rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .userbox br { display: none; }
-  .userbox b::after { content: " · "; }
-  .topbar nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; }
+  .topbar nav { flex: 1 1 auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; }
   .topbar nav::-webkit-scrollbar { display: none; }
   .topbar nav a { padding: 7px 12px; white-space: nowrap; font-size: .85rem; }
+  .userbox { display: contents; }
+  .user-meta { display: none; }
+  .userbox .signout { flex: none; padding: 7px 12px; border-radius: 499px; background: var(--bg-alt); color: var(--muted); font-size: .8rem; white-space: nowrap; }
 
   /* admin dashboard: two stat cards per row, left-aligned link rows */
   .grid.cols-4 { grid-template-columns: 1fr 1fr; }
