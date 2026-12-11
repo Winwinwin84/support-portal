@@ -28,9 +28,8 @@
     <% } %>
     <div class="userbox">
       <% if (user) { %>
-        <b><%= user.name %></b><br>
-        <%= user.role === 'customer' ? companyName : (user.is_admin ? 'Administrator' : 'Engineering Team') %>
-        · <a href="/logout">Sign out</a>
+        <span class="user-meta"><b><%= user.name %></b><br><%= user.role === 'customer' ? companyName : (user.is_admin ? 'Administrator' : 'Engineering Team') %> ·</span>
+        <a class="signout" href="/logout">Sign out</a>
       <% } %>
     </div>
   </div>
