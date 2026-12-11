@@ -146,7 +146,8 @@ table.data th {
   text-transform: uppercase; letter-spacing: .07em; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
 table.data td { padding: 11px 12px; border-bottom: 1px solid var(--bg-alt); vertical-align: top; }
-table.data tr:hover td { background: #fbfaf7; }
+table.data tbody tr:nth-child(even) td { background: #f7f5f1; }
+table.data tbody tr:hover td { background: #f1eee8; }
 table.data .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .82rem; white-space: nowrap; }
 table.data .nowrap { white-space: nowrap; }
 
@@ -281,6 +282,8 @@ table.data .nowrap { white-space: nowrap; }
     display: block; border: 1px solid var(--line); border-radius: var(--radius);
     box-shadow: var(--shadow); background: var(--card); margin-bottom: 10px; padding: 8px 14px;
   }
+  table.data.mstack tbody tr:nth-child(even) { background: #f7f5f1; }
+  table.data.mstack tbody tr:nth-child(even) td { background: transparent; }
   table.data.mstack td {
     display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
     border-bottom: 0; padding: 4px 0; text-align: right; white-space: normal !important;
