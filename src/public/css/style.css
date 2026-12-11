@@ -296,11 +296,13 @@ table.data .nowrap { white-space: nowrap; }
   table.data.mstack td.nowrap { display: flex; }
   table.data.mstack td.right { justify-content: flex-end; gap: 8px; }
 
-  /* compact top bar: brand + user on one row, nav scrolls on its own row */
-  .topbar-inner { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 0 12px; height: auto; padding: 8px 0; }
-  .brand { grid-column: 1; grid-row: 1; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .userbox { grid-column: 2; grid-row: 1; flex: none; text-align: right; font-size: .72rem; line-height: 1.25; }
-  .topbar nav { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; }
+  /* compact top bar: brand hidden, one user line + scrollable nav pills */
+  .topbar-inner { display: flex; flex-direction: column; align-items: stretch; gap: 4px; height: auto; padding: 6px 0 8px; }
+  .brand { display: none; }
+  .userbox { text-align: left; font-size: .75rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .userbox br { display: none; }
+  .userbox b::after { content: " · "; }
+  .topbar nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; }
   .topbar nav::-webkit-scrollbar { display: none; }
   .topbar nav a { padding: 7px 12px; white-space: nowrap; font-size: .85rem; }
 
